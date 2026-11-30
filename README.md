@@ -69,12 +69,15 @@ Chaque passage tente au plus 5 promotions ; un bail PostgreSQL de 10 minutes emp
 | IGDB (Twitch) | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Catalogue de jeux, recherche multiplateforme, demandes de jeux à traiter manuellement |
 | Gotify | `GOTIFY_URL`, `GOTIFY_TOKEN` | Canal commun de l’équipe, événements configurables, journal d’envoi |
 | FileBrowser Quantum | `FILEBROWSER_URL`, `FILEBROWSER_API_KEY` | Préparation persistée : source et dossiers films/séries ; upload désactivé |
+| qBittorrent | `QBITTORRENT_URL`, `QBITTORRENT_USERNAME`, `QBITTORRENT_PASSWORD` | Test de connexion et état global en lecture seule (progression, vitesses, espace) |
 
 Les adresses et secrets sont configurés dans l’environnement. L’interface admin affiche les adresses et l’état de présence des secrets, jamais leurs valeurs. Les clés ne sont pas enregistrées dans les paramètres JSON.
 
 Les sections **Musique** et **Jeux** sont réservées au développement : leur entrée de navigation n’apparaît qu’avec `next dev`, et `/music`, `/music/[id]` et `/games` répondent 404 en production. Leur bascule est unique, dans `DEV_ONLY_SECTIONS` (`src/lib/sections.ts`) : retirer une section de ce tableau la réactive partout (proxy, navigation, liens de demandes). Les demandes et favoris déjà enregistrés restent visibles dans le suivi et le compte, sans lien vers les pages coupées.
 
 Dans l’administration Sonarr/Radarr/Lidarr, choisir le profil qualité et le dossier racine. La recherche à l’envoi est **désactivée par défaut**. Si elle est activée, l’envoi explicite peut lancer les recherches et téléchargements gérés par le service. Les profils et chemins existants sont conservés lors de l’envoi d’un contenu déjà connu du service.
+
+qBittorrent est **supervisé en lecture seule** : l’administration affiche l’état de connexion, le nombre de torrents, la progression globale, les vitesses et l’espace libre, et permet de tester la connexion. L’authentification passe par un identifiant et un mot de passe conservés côté serveur (cookie de session) ; Astria n’ajoute, ne met pas en pause et ne supprime aucun torrent, conformément au §12 de la spécification.
 
 Les étapes téléchargement/import/disponibilité ne sont pas synchronisées automatiquement dans cette version. L’administrateur peut clôturer une demande comme disponible. Les workflows déjà présents dans le schéma ne constituent pas un worker complet d’orchestration des releases. Les notifications Gotify partent lors d’une création ou d’une décision admin ; aucun jeton n’est nécessaire côté navigateur.
 
@@ -96,7 +99,7 @@ npm run build
 npm audit
 ```
 
-Les tests métier utilisent un schéma PostgreSQL temporaire et des intégrations simulées. Le compte PostgreSQL de test doit pouvoir créer un schéma. Ils couvrent les permissions, révocation, saisons, priorité basse VIP, quota concurrent, quota partagé jeux/séries, jeux persistés, délai et traitement des favoris, Radarr existant non surveillé et protection des mutations JSON.
+Les tests métier utilisent un schéma PostgreSQL temporaire et des intégrations simulées. Le compte PostgreSQL de test doit pouvoir créer un schéma. Ils couvrent les permissions, révocation, saisons, priorité basse VIP, quota concurrent, quota partagé jeux/séries, jeux persistés, délai et traitement des favoris, Radarr existant non surveillé, protection des mutations JSON, la bascule des sections coupées et l’état agrégé qBittorrent (client simulé sur une adresse locale).
 
 Tests navigateur : démarrer un serveur de test avec `APP_URL=http://localhost:3100` sur le port 3100, puis `npm run test:e2e`. Chrome doit être installé (ou adapter le canal Playwright). Les sessions et demandes de test sont temporaires et supprimées après exécution. Les captures sont dans `.impeccable/review/` ; tailles 390, 1284 et 1440 px. Ne pas exécuter ces tests sur une base de production.
 

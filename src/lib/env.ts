@@ -93,7 +93,7 @@ export function integrationConfigured(kind: "tmdb" | "jellyfin" | "radarr" | "so
     case "gotify":
       return e.GOTIFY_TOKEN.length > 0;
     case "qbittorrent":
-      return e.QBITTORRENT_URL.length > 0;
+      return e.QBITTORRENT_URL.length > 0 && e.QBITTORRENT_USERNAME.length > 0;
   }
 }
 

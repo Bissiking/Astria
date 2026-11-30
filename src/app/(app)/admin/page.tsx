@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { env } from "@/lib/env";
 import { requestPolicy, activeWhere } from "@/modules/requests/policy";
 import { arrOptions, arrSettingsSchema, type ArrKind } from "@/modules/integrations/config";
+import { integrationConfigured } from "@/lib/env";
+import { qbittorrentStatus, type QbittorrentStatus } from "@/modules/qbittorrent/client";
 import { ActionForm } from "@/components/action-form";
 import { RequestStatusBadge } from "@/components/requests/status-badge";
 import { savePolicy, saveUser, saveArr, checkIntegration, saveNotifications, saveFileBrowser, decideRequest, runQueue, sendToArr } from "./actions";
@@ -32,7 +34,7 @@ export default async function AdminPage() {
     <h1 className="font-display text-3xl font-bold">Administration</h1>
     <p className="mt-3 text-muted-foreground">Comptes, file de demandes et connexions d’Astria.</p>
     <nav aria-label="Sections de l’administration" className="my-6 flex flex-wrap gap-x-5 gap-y-3 text-sm text-accent-foreground">
-      {requestsAllowed && <a href="#queue">Demandes</a>}{usersAllowed && <a href="#users">Utilisateurs</a>}{settings && <><a href="#policy">Quotas et attente</a><a href="#integrations">Sonarr, Radarr et Lidarr</a><a href="#notifications">Notifications</a><a href="#filebrowser">FileBrowser Quantum</a></>}
+      {requestsAllowed && <a href="#queue">Demandes</a>}{usersAllowed && <a href="#users">Utilisateurs</a>}{settings && <><a href="#policy">Quotas et attente</a><a href="#integrations">Sonarr, Radarr et Lidarr</a><a href="#qbittorrent">qBittorrent</a><a href="#notifications">Notifications</a><a href="#filebrowser">FileBrowser Quantum</a></>}
     </nav>
     {requestsAllowed && <section id="queue" className="settings-section scroll-mt-32"><h2 className="font-display text-xl font-semibold">File de demandes</h2>
       <p className="text-sm text-muted-foreground">VIP, normales, puis séries complètes. À priorité égale, les plus anciennes passent en premier. Jusqu’à 100 demandes par catégorie affichées.</p>
@@ -70,6 +72,7 @@ export default async function AdminPage() {
         <div className="grid gap-8 lg:grid-cols-2">{(["RADARR", "SONARR", "LIDARR"] as ArrKind[]).map((kind) => <ArrForm key={kind} kind={kind} settings={integrations.find((i) => i.kind === kind)?.settings} health={integrations.find((i) => i.kind === kind)?.health ?? "UNKNOWN"} />)}</div>
         <div className="space-y-3 border-t border-border pt-5"><h3 className="font-semibold">RomM</h3><label className="form-label">Adresse API<input className="form-input" value={e.ROMM_URL} readOnly placeholder="ROMM_URL" /></label><p className="text-xs text-muted-foreground">Clé API : {e.ROMM_API_KEY ? "Configurée" : "Manquante"}</p><p className="text-sm text-muted-foreground">Authentification serveur : ROMM_API_KEY (clé API Bearer). Les demandes de jeux restent à traiter manuellement dans RomM.</p><ActionForm action={checkIntegration} submitLabel="Vérifier RomM"><input type="hidden" name="kind" value="ROMM" /></ActionForm></div>
       </section>
+      <QbittorrentPanel health={integrations.find((i) => i.kind === "QBITTORRENT")?.health ?? "UNKNOWN"} />
       <section id="notifications" className="settings-section scroll-mt-32"><h2 className="font-display text-xl font-semibold">Canal de notification</h2>
         <p className="text-sm text-muted-foreground">Gotify · {e.GOTIFY_TOKEN ? "Jeton configuré" : "Jeton GOTIFY_TOKEN manquant"}. Canal commun à l’équipe ; aucun email ni identifiant personnel n’est envoyé.</p>
         <label className="form-label">Adresse Gotify<input readOnly value={e.GOTIFY_URL} className="form-input" /></label>
@@ -103,4 +106,54 @@ async function ArrForm({ kind, settings, health }: { kind: ArrKind; settings: un
     </ActionForm>}
     <ActionForm action={checkIntegration} submitLabel="Tester la connexion"><input type="hidden" name="kind" value={kind} /></ActionForm>
   </div>;
+}
+
+const BYTE_UNITS = ["o", "Ko", "Mo", "Go", "To", "Po"];
+function bytes(value: number): string {
+  if (!Number.isFinite(value) || value < 0) return "—";
+  let size = value;
+  let unit = 0;
+  while (size >= 1024 && unit < BYTE_UNITS.length - 1) { size /= 1024; unit += 1; }
+  return `${size.toLocaleString("fr-FR", { maximumFractionDigits: unit === 0 ? 0 : 1 })} ${BYTE_UNITS[unit]}`;
+}
+const speed = (value: number) => (value > 0 ? `${bytes(value)}/s` : "0 o/s");
+const CONNECTION_LABELS: Record<string, string> = { connected: "Connecté", disconnected: "Déconnecté", firewalled: "Derrière un pare-feu", unknown: "Inconnu" };
+
+/** État global qBittorrent : supervision en lecture seule, sans détail par torrent. */
+async function QbittorrentPanel({ health }: { health: string }) {
+  const e = env();
+  const configured = integrationConfigured("qbittorrent");
+  let status: QbittorrentStatus | null = null;
+  let unreachable = false;
+  if (configured) {
+    try { status = await qbittorrentStatus(); } catch { unreachable = true; }
+  }
+  const facts: [string, string][] = status ? [
+    ["Connexion", CONNECTION_LABELS[status.connection] ?? status.connection],
+    ["Torrents", status.errors ? `${status.torrents} · ${status.errors} en erreur` : String(status.torrents)],
+    ["Progression", `${Math.round(status.progress * 100)} %`],
+    ["Vitesse descendante", speed(status.downSpeed)],
+    ["Vitesse montante", speed(status.upSpeed)],
+    ["Téléchargé (total)", bytes(status.downloaded)],
+    ["Envoyé (total)", bytes(status.uploaded)],
+    ["Espace libre", bytes(status.freeSpace)],
+    ["Ratio global", status.ratio.toLocaleString("fr-FR", { maximumFractionDigits: 2 })],
+  ] : [];
+  return <section id="qbittorrent" className="settings-section scroll-mt-32"><h2 className="font-display text-xl font-semibold">qBittorrent</h2>
+    <p className="max-w-prose text-sm text-muted-foreground">Supervision en lecture seule : état, progression et vitesses agrégés. Astria n’ajoute, ne met pas en pause et ne supprime aucun torrent ; Radarr et Sonarr restent le point central du téléchargement.</p>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <label className="form-label">Adresse du client<input className="form-input" value={e.QBITTORRENT_URL} readOnly placeholder="QBITTORRENT_URL" /></label>
+      <label className="form-label">Identifiant<input className="form-input" value={e.QBITTORRENT_USERNAME} readOnly placeholder="QBITTORRENT_USERNAME" /></label>
+    </div>
+    <p className="text-xs text-muted-foreground">Mot de passe : {e.QBITTORRENT_PASSWORD ? "Configuré côté serveur" : "Manquant"} · Dernier test : {health === "UP" ? "Connexion vérifiée" : health === "DOWN" ? "Échec de connexion" : "Non testé"}</p>
+    <ActionForm action={checkIntegration} submitLabel="Tester la connexion"><input type="hidden" name="kind" value="QBITTORRENT" /></ActionForm>
+    {!configured ? <p className="text-sm text-pending">Renseignez QBITTORRENT_URL et QBITTORRENT_USERNAME sur le serveur pour afficher l’état du client.</p>
+      : unreachable ? <p className="text-sm text-pending">Client injoignable ou identifiants refusés. Vérifiez l’adresse et les identifiants sur le serveur.</p>
+      : status ? <>
+        <div className="mt-4 h-2 max-w-md overflow-hidden rounded-full bg-secondary" role="progressbar" aria-valuenow={Math.round(status.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Progression globale">
+          <div className="h-full rounded-full bg-beam" style={{ width: `${Math.round(status.progress * 100)}%` }} />
+        </div>
+        <dl className="mt-4 grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-3">{facts.map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="text-sm font-medium tabular-nums">{value}</dd></div>)}</dl>
+      </> : null}
+  </section>;
 }

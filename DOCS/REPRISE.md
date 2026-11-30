@@ -20,12 +20,13 @@ Completed
 - Auth Kyros (provider custom OIDC/SSO v4), proxy Next 16, permissions résolues côté serveur, seed des permissions et des intégrations.
 - Interface « Nuit violette » : layout et navigation unique, accueil TMDB, recherche, fiches film/série, demandes par saison, suivi, compte, administration, sign-in, i18n FR.
 - Modules livrés : TMDB, Jellyfin (disponibilité + instantané de lecture), RomM/IGDB (jeux), musique (Deezer/iTunes/MusicBrainz + pages /music), demandes + quota partagé + file de favoris, dispatch Radarr/Sonarr/Lidarr, Gotify, jobs, audit, configuration des intégrations, FileBrowser en préparation seule.
-- Section Jeux coupée en production : entrée de navigation en dev uniquement, proxy → 404 sur /games, lignes de demande de jeux rendues sans lien mort.
-- Vérifications du 30/11/2026 : lint, typecheck, build, 10 tests unitaires, 2 tests e2e, npm audit 0, queue:once, migrate status — détails dans DOCS/VERIFICATION.md.
+- Sections Jeux et Musique coupées en production : interrupteur unique `DEV_ONLY_SECTIONS` (`src/lib/sections.ts`) qui pilote le proxy (404), la navigation, les liens des demandes du suivi et les gardes `notFound()` des pages ; test unitaire dédié. Commit `be1788b`.
+- qBittorrent supervisé en lecture seule (PROMPT §12) : client `src/modules/qbittorrent/client.ts` (connexion formulaire + cookie `SID`, reconnexion après expiration), test de connexion dans `checkIntegration`, panneau d’administration `#qbittorrent` avec état global, progression et vitesses agrégés, test unitaire contre un serveur local simulé.
+- Vérifications du 30/11/2026 : lint, typecheck, build, 16 tests unitaires, 2 tests e2e, npm audit 0, queue:once, migrate status, db:seed — détails dans DOCS/VERIFICATION.md.
 - Documentation : README, PRODUCT.md, DESIGN.md, DOCS/SECURITY.md, DOCS/VERIFICATION.md ; musique et Lidarr ajoutés le 30/11 (variables LIDARR_URL/LIDARR_API_KEY comprises dans .env.example).
 
 Active
-- Aucune tâche en cours. L’arbre de travail n’est pas commité : tout le livré depuis le commit 8c53e67 « 0.1 » reste non committé.
+- Coupe Musique committée par l’utilisateur (`be1788b « up »`) ; **reste non committé** : qBittorrent minimal (client, panneau admin, test unitaire), `tests/sections.test.ts` déjà committé mais script `npm test` à jour, docs (README, DOCS/SECURITY.md, DOCS/VERIFICATION.md, DOCS/REPRISE.md) et captures régénérées. `public/logo.png` est un fichier non suivi d’origine utilisateur.
 
 Blocked
 - Pas d’accès réel aux identifiants Kyros (KYROS_CLIENT_ID/SECRET vides) → flux SSO non testable de bout en bout.
@@ -33,8 +34,8 @@ Blocked
 - `npm test` exige Docker UP (jellywish-postgres) ; `npm run test:e2e` exige en plus `npm run build` puis un serveur `APP_URL=http://localhost:3100 npx next start -p 3100`.
 
 Next Move
-1. Committer l’arbre de travail (découpage possible : ossature, musique/jeux, docs) pour ne pas perdre le livré.
-2. Recette connectée avec les accès réels, puis affiner au besoin les messages d’erreur d’intégration.
+1. Committer le reste non committé (qBittorrent, docs, captures) si l’utilisateur le souhaite.
+2. Recette connectée avec les accès réels (RomM, Sonarr/Radarr/Lidarr, Gotify, qBittorrent, Jellyfin), puis affiner au besoin les messages d’erreur d’intégration.
 Relevant Files
 - D:\DEV\NODEJS\JellyWish\DOCS\PROMPT.md : spec complète (flux, permissions §3, modèle §19, dossier modules §20, API §22, conventions §25).
 - D:\DEV\NODEJS\JellyWish\DOCS\Techno.md : stack imposée.

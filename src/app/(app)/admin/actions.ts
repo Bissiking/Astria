@@ -7,6 +7,7 @@ import { can } from "@/modules/permissions";
 import { policySchema, activeWhere, isVip } from "@/modules/requests/policy";
 import { arrSettingsSchema, arrOptions, arrJson, externalJson } from "@/modules/integrations/config";
 import { rommPlatforms } from "@/modules/romm/client";
+import { qbittorrentVersion } from "@/modules/qbittorrent/client";
 import { processFavoriteQueue } from "@/modules/requests/queue";
 import { env } from "@/lib/env";
 import { audit } from "@/modules/audit";
@@ -77,18 +78,19 @@ export async function saveArr(_prev: ActionState, form: FormData): Promise<Actio
 
 export async function checkIntegration(_prev: ActionState, form: FormData): Promise<ActionState> {
   const { user } = await actor("settings.manage");
-  const parsed = z.enum(["RADARR", "SONARR", "LIDARR", "ROMM"]).safeParse(form.get("kind"));
+  const parsed = z.enum(["RADARR", "SONARR", "LIDARR", "ROMM", "QBITTORRENT"]).safeParse(form.get("kind"));
   if (!parsed.success) return { error: true, message: "Intégration invalide" };
   const kind = parsed.data;
   const start = Date.now();
   try {
     if (kind === "ROMM") await rommPlatforms();
+    else if (kind === "QBITTORRENT") await qbittorrentVersion();
     else await arrJson(kind, "system/status");
-    await db.integration.upsert({ where: { kind }, create: { kind, label: kind, health: "UP", lastCheckAt: new Date() }, update: { health: "UP", lastCheckAt: new Date() } });
+    await db.integration.upsert({ where: { kind }, create: { kind, label: kind === "QBITTORRENT" ? "qBittorrent" : kind, health: "UP", lastCheckAt: new Date() }, update: { health: "UP", lastCheckAt: new Date() } });
     await audit({ actorUserId: user.id, action: "integration.check", target: kind });
     refreshAdmin(); return { message: `Connexion vérifiée (${Date.now() - start} ms).` };
   } catch (error) {
-    await db.integration.upsert({ where: { kind }, create: { kind, label: kind, health: "DOWN", lastCheckAt: new Date() }, update: { health: "DOWN", lastCheckAt: new Date() } });
+    await db.integration.upsert({ where: { kind }, create: { kind, label: kind === "QBITTORRENT" ? "qBittorrent" : kind, health: "DOWN", lastCheckAt: new Date() }, update: { health: "DOWN", lastCheckAt: new Date() } });
     refreshAdmin(); return actionError(error);
   }
 }
