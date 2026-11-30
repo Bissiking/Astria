@@ -1,0 +1,437 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T16:46:35.952Z",
+  "title": "Design System: Astria",
+  "extensions": {
+    "colorMeta": {
+      "background": {
+        "role": "neutral",
+        "displayName": "Nuit violette",
+        "tonalRamp": [
+          "oklch(15.00% 0.01709 289.89)",
+          "oklch(26.43% 0.01709 289.89)",
+          "oklch(37.86% 0.01709 289.89)",
+          "oklch(49.29% 0.01709 289.89)",
+          "oklch(60.71% 0.01709 289.89)",
+          "oklch(72.14% 0.01709 289.89)",
+          "oklch(83.57% 0.01709 289.89)",
+          "oklch(95.00% 0.01709 289.89)"
+        ]
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Blanc lavande",
+        "tonalRamp": [
+          "oklch(15.00% 0.01898 295.85)",
+          "oklch(26.43% 0.01898 295.85)",
+          "oklch(37.86% 0.01898 295.85)",
+          "oklch(49.29% 0.01898 295.85)",
+          "oklch(60.71% 0.01898 295.85)",
+          "oklch(72.14% 0.01898 295.85)",
+          "oklch(83.57% 0.01898 295.85)",
+          "oklch(95.00% 0.01898 295.85)"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Panneau carte",
+        "tonalRamp": [
+          "oklch(15.00% 0.02622 294.40)",
+          "oklch(26.43% 0.02622 294.40)",
+          "oklch(37.86% 0.02622 294.40)",
+          "oklch(49.29% 0.02622 294.40)",
+          "oklch(60.71% 0.02622 294.40)",
+          "oklch(72.14% 0.02622 294.40)",
+          "oklch(83.57% 0.02622 294.40)",
+          "oklch(95.00% 0.02622 294.40)"
+        ]
+      },
+      "popover": {
+        "role": "neutral",
+        "displayName": "Panneau flottant",
+        "tonalRamp": [
+          "oklch(15.00% 0.03378 293.95)",
+          "oklch(26.43% 0.03378 293.95)",
+          "oklch(37.86% 0.03378 293.95)",
+          "oklch(49.29% 0.03378 293.95)",
+          "oklch(60.71% 0.03378 293.95)",
+          "oklch(72.14% 0.03378 293.95)",
+          "oklch(83.57% 0.03378 293.95)",
+          "oklch(95.00% 0.03378 293.95)"
+        ]
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Violet électrique",
+        "tonalRamp": [
+          "oklch(15.00% 0.21892 292.72)",
+          "oklch(26.43% 0.21892 292.72)",
+          "oklch(37.86% 0.21892 292.72)",
+          "oklch(49.29% 0.21892 292.72)",
+          "oklch(60.71% 0.21892 292.72)",
+          "oklch(72.14% 0.21892 292.72)",
+          "oklch(83.57% 0.21892 292.72)",
+          "oklch(95.00% 0.21892 292.72)"
+        ]
+      },
+      "primary-foreground": {
+        "role": "neutral",
+        "displayName": "Blanc d’action",
+        "tonalRamp": [
+          "oklch(15.00% 0.00000 0.00)",
+          "oklch(26.43% 0.00000 0.00)",
+          "oklch(37.86% 0.00000 0.00)",
+          "oklch(49.29% 0.00000 0.00)",
+          "oklch(60.71% 0.00000 0.00)",
+          "oklch(72.14% 0.00000 0.00)",
+          "oklch(83.57% 0.00000 0.00)",
+          "oklch(95.00% 0.00000 0.00)"
+        ]
+      },
+      "secondary": {
+        "role": "neutral",
+        "displayName": "Surface secondaire",
+        "tonalRamp": [
+          "oklch(15.00% 0.04388 292.63)",
+          "oklch(26.43% 0.04388 292.63)",
+          "oklch(37.86% 0.04388 292.63)",
+          "oklch(49.29% 0.04388 292.63)",
+          "oklch(60.71% 0.04388 292.63)",
+          "oklch(72.14% 0.04388 292.63)",
+          "oklch(83.57% 0.04388 292.63)",
+          "oklch(95.00% 0.04388 292.63)"
+        ]
+      },
+      "secondary-foreground": {
+        "role": "neutral",
+        "displayName": "Lavande claire",
+        "tonalRamp": [
+          "oklch(15.00% 0.04737 294.81)",
+          "oklch(26.43% 0.04737 294.81)",
+          "oklch(37.86% 0.04737 294.81)",
+          "oklch(49.29% 0.04737 294.81)",
+          "oklch(60.71% 0.04737 294.81)",
+          "oklch(72.14% 0.04737 294.81)",
+          "oklch(83.57% 0.04737 294.81)",
+          "oklch(95.00% 0.04737 294.81)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Surface atténuée",
+        "tonalRamp": [
+          "oklch(15.00% 0.03332 294.21)",
+          "oklch(26.43% 0.03332 294.21)",
+          "oklch(37.86% 0.03332 294.21)",
+          "oklch(49.29% 0.03332 294.21)",
+          "oklch(60.71% 0.03332 294.21)",
+          "oklch(72.14% 0.03332 294.21)",
+          "oklch(83.57% 0.03332 294.21)",
+          "oklch(95.00% 0.03332 294.21)"
+        ]
+      },
+      "muted-foreground": {
+        "role": "neutral",
+        "displayName": "Lavande de lecture",
+        "tonalRamp": [
+          "oklch(15.00% 0.05205 293.99)",
+          "oklch(26.43% 0.05205 293.99)",
+          "oklch(37.86% 0.05205 293.99)",
+          "oklch(49.29% 0.05205 293.99)",
+          "oklch(60.71% 0.05205 293.99)",
+          "oklch(72.14% 0.05205 293.99)",
+          "oklch(83.57% 0.05205 293.99)",
+          "oklch(95.00% 0.05205 293.99)"
+        ]
+      },
+      "accent": {
+        "role": "neutral",
+        "displayName": "Surface accentuée",
+        "tonalRamp": [
+          "oklch(15.00% 0.05075 294.27)",
+          "oklch(26.43% 0.05075 294.27)",
+          "oklch(37.86% 0.05075 294.27)",
+          "oklch(49.29% 0.05075 294.27)",
+          "oklch(60.71% 0.05075 294.27)",
+          "oklch(72.14% 0.05075 294.27)",
+          "oklch(83.57% 0.05075 294.27)",
+          "oklch(95.00% 0.05075 294.27)"
+        ]
+      },
+      "accent-foreground": {
+        "role": "neutral",
+        "displayName": "Lavande accentuée",
+        "tonalRamp": [
+          "oklch(15.00% 0.10129 293.57)",
+          "oklch(26.43% 0.10129 293.57)",
+          "oklch(37.86% 0.10129 293.57)",
+          "oklch(49.29% 0.10129 293.57)",
+          "oklch(60.71% 0.10129 293.57)",
+          "oklch(72.14% 0.10129 293.57)",
+          "oklch(83.57% 0.10129 293.57)",
+          "oklch(95.00% 0.10129 293.57)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Trait violet translucide",
+        "tonalRamp": [
+          "oklch(15.00% 0.15917 293.54)",
+          "oklch(26.43% 0.15917 293.54)",
+          "oklch(37.86% 0.15917 293.54)",
+          "oklch(49.29% 0.15917 293.54)",
+          "oklch(60.71% 0.15917 293.54)",
+          "oklch(72.14% 0.15917 293.54)",
+          "oklch(83.57% 0.15917 293.54)",
+          "oklch(95.00% 0.15917 293.54)"
+        ]
+      },
+      "input": {
+        "role": "neutral",
+        "displayName": "Contour de champ",
+        "tonalRamp": [
+          "oklch(15.00% 0.15917 293.54)",
+          "oklch(26.43% 0.15917 293.54)",
+          "oklch(37.86% 0.15917 293.54)",
+          "oklch(49.29% 0.15917 293.54)",
+          "oklch(60.71% 0.15917 293.54)",
+          "oklch(72.14% 0.15917 293.54)",
+          "oklch(83.57% 0.15917 293.54)",
+          "oklch(95.00% 0.15917 293.54)"
+        ]
+      },
+      "available": {
+        "role": "neutral",
+        "displayName": "Menthe disponible",
+        "tonalRamp": [
+          "oklch(15.00% 0.13253 181.91)",
+          "oklch(26.43% 0.13253 181.91)",
+          "oklch(37.86% 0.13253 181.91)",
+          "oklch(49.29% 0.13253 181.91)",
+          "oklch(60.71% 0.13253 181.91)",
+          "oklch(72.14% 0.13253 181.91)",
+          "oklch(83.57% 0.13253 181.91)",
+          "oklch(95.00% 0.13253 181.91)"
+        ]
+      },
+      "pending": {
+        "role": "neutral",
+        "displayName": "Ambre d’attente",
+        "tonalRamp": [
+          "oklch(15.00% 0.16466 70.08)",
+          "oklch(26.43% 0.16466 70.08)",
+          "oklch(37.86% 0.16466 70.08)",
+          "oklch(49.29% 0.16466 70.08)",
+          "oklch(60.71% 0.16466 70.08)",
+          "oklch(72.14% 0.16466 70.08)",
+          "oklch(83.57% 0.16466 70.08)",
+          "oklch(95.00% 0.16466 70.08)"
+        ]
+      },
+      "failure": {
+        "role": "neutral",
+        "displayName": "Rose d’échec",
+        "tonalRamp": [
+          "oklch(15.00% 0.16898 13.43)",
+          "oklch(26.43% 0.16898 13.43)",
+          "oklch(37.86% 0.16898 13.43)",
+          "oklch(49.29% 0.16898 13.43)",
+          "oklch(60.71% 0.16898 13.43)",
+          "oklch(72.14% 0.16898 13.43)",
+          "oklch(83.57% 0.16898 13.43)",
+          "oklch(95.00% 0.16898 13.43)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Titre de hero, tailles responsives décrites dans DESIGN.md."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Titres de pages fonctionnelles et fiches."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Sections fonctionnelles et carrousels."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texte courant et explications."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Contrôles compacts et navigation."
+      }
+    },
+    "shadows": [
+      {
+        "name": "hero-action",
+        "value": "0 8px 30px rgb(139 92 246 / 0.35)",
+        "purpose": "Lueur localisée de l’action du hero."
+      },
+      {
+        "name": "card-ring",
+        "value": "0 0 0 1px rgb(236 233 247 / 0.1)",
+        "purpose": "Contour de carte générique."
+      }
+    ],
+    "motion": [
+      {
+        "name": "navigation-indicator",
+        "value": "opacity 200ms",
+        "purpose": "Transition du soulignement actif."
+      },
+      {
+        "name": "poster-overlay",
+        "value": "opacity 300ms",
+        "purpose": "Apparition du voile au survol."
+      },
+      {
+        "name": "poster-image",
+        "value": "transform 500ms ease-out",
+        "purpose": "Échelle 1.04 au survol."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "Durée réduite des animations et transitions ; scroll-behavior auto."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "40rem"
+      },
+      {
+        "name": "md",
+        "value": "48rem"
+      },
+      {
+        "name": "lg",
+        "value": "64rem"
+      },
+      {
+        "name": "xl",
+        "value": "80rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Bouton primary",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Variante existante de button.tsx, taille standard et apparence sombre.",
+      "html": "<button class=\"ds-button ds-button-primary\" type=\"button\">Demander</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;height:2rem;padding:0 .625rem;border:1px solid transparent;border-radius:var(--radius-lg, var(--radius, 0.75rem));font-family:var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);font-size:.875rem;font-weight:500;white-space:nowrap;transition:all .15s;cursor:pointer;}.ds-button-primary{background:var(--color-primary, var(--primary, #8b5cf6));color:var(--color-primary-foreground, var(--primary-foreground, #ffffff));}.ds-button-primary:hover{background:color-mix(in oklab, var(--color-primary, var(--primary, #8b5cf6)) 80%, transparent);}.ds-button:focus-visible{outline:2px solid var(--color-primary, var(--primary, #8b5cf6));outline-offset:2px;border-color:var(--color-primary, var(--primary, #8b5cf6));box-shadow:0 0 0 3px color-mix(in oklab, var(--color-primary, var(--primary, #8b5cf6)) 50%, transparent);}.ds-button:active:not([aria-haspopup]){transform:translateY(1px)}.ds-button:disabled{opacity:.5;pointer-events:none}@media(prefers-reduced-motion:reduce){.ds-button{transition-duration:.01ms}}"
+    },
+    {
+      "name": "Bouton outline",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Variante existante de button.tsx, taille standard et apparence sombre.",
+      "html": "<button class=\"ds-button ds-button-outline\" type=\"button\">Annuler</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;height:2rem;padding:0 .625rem;border:1px solid transparent;border-radius:var(--radius-lg, var(--radius, 0.75rem));font-family:var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);font-size:.875rem;font-weight:500;white-space:nowrap;transition:all .15s;cursor:pointer;}.ds-button-outline{background:color-mix(in oklab, var(--color-input, var(--input, rgb(167 139 250 / 0.18))) 30%, transparent);border-color:var(--color-input, var(--input, rgb(167 139 250 / 0.18)));color:var(--color-foreground, var(--foreground, #ece9f7));}.ds-button-outline:hover{background:color-mix(in oklab, var(--color-input, var(--input, rgb(167 139 250 / 0.18))) 50%, transparent);}.ds-button:focus-visible{outline:2px solid var(--color-primary, var(--primary, #8b5cf6));outline-offset:2px;border-color:var(--color-primary, var(--primary, #8b5cf6));box-shadow:0 0 0 3px color-mix(in oklab, var(--color-primary, var(--primary, #8b5cf6)) 50%, transparent);}.ds-button:active:not([aria-haspopup]){transform:translateY(1px)}.ds-button:disabled{opacity:.5;pointer-events:none}@media(prefers-reduced-motion:reduce){.ds-button{transition-duration:.01ms}}"
+    },
+    {
+      "name": "Bouton secondary",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Variante existante de button.tsx, taille standard et apparence sombre.",
+      "html": "<button class=\"ds-button ds-button-secondary\" type=\"button\">Voir le suivi</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;height:2rem;padding:0 .625rem;border:1px solid transparent;border-radius:var(--radius-lg, var(--radius, 0.75rem));font-family:var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);font-size:.875rem;font-weight:500;white-space:nowrap;transition:all .15s;cursor:pointer;}.ds-button-secondary{background:var(--color-secondary, var(--secondary, #1e1930));color:var(--color-secondary-foreground, var(--secondary-foreground, #cfc8ea));}.ds-button-secondary:hover{background:color-mix(in oklch, var(--color-secondary, var(--secondary, #1e1930)), var(--color-foreground, var(--foreground, #ece9f7)) 5%);}.ds-button:focus-visible{outline:2px solid var(--color-primary, var(--primary, #8b5cf6));outline-offset:2px;border-color:var(--color-primary, var(--primary, #8b5cf6));box-shadow:0 0 0 3px color-mix(in oklab, var(--color-primary, var(--primary, #8b5cf6)) 50%, transparent);}.ds-button:active:not([aria-haspopup]){transform:translateY(1px)}.ds-button:disabled{opacity:.5;pointer-events:none}@media(prefers-reduced-motion:reduce){.ds-button{transition-duration:.01ms}}"
+    },
+    {
+      "name": "Bouton ghost",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Variante existante de button.tsx, taille standard et apparence sombre.",
+      "html": "<button class=\"ds-button ds-button-ghost\" type=\"button\">Fermer</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;height:2rem;padding:0 .625rem;border:1px solid transparent;border-radius:var(--radius-lg, var(--radius, 0.75rem));font-family:var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);font-size:.875rem;font-weight:500;white-space:nowrap;transition:all .15s;cursor:pointer;}.ds-button-ghost{background:transparent;color:var(--color-foreground, var(--foreground, #ece9f7));}.ds-button-ghost:hover{background:color-mix(in oklab, var(--color-muted, var(--muted, #1a1627)) 50%, transparent);}.ds-button:focus-visible{outline:2px solid var(--color-primary, var(--primary, #8b5cf6));outline-offset:2px;border-color:var(--color-primary, var(--primary, #8b5cf6));box-shadow:0 0 0 3px color-mix(in oklab, var(--color-primary, var(--primary, #8b5cf6)) 50%, transparent);}.ds-button:active:not([aria-haspopup]){transform:translateY(1px)}.ds-button:disabled{opacity:.5;pointer-events:none}@media(prefers-reduced-motion:reduce){.ds-button{transition-duration:.01ms}}"
+    },
+    {
+      "name": "Bouton destructive",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Variante existante de button.tsx, taille standard et apparence sombre.",
+      "html": "<button class=\"ds-button ds-button-destructive\" type=\"button\">Refuser</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;height:2rem;padding:0 .625rem;border:1px solid transparent;border-radius:var(--radius-lg, var(--radius, 0.75rem));font-family:var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);font-size:.875rem;font-weight:500;white-space:nowrap;transition:all .15s;cursor:pointer;}.ds-button-destructive{background:color-mix(in oklab, var(--color-failure, var(--failure, #fb7185)) 20%, transparent);color:var(--color-failure, var(--failure, #fb7185));}.ds-button-destructive:hover{background:color-mix(in oklab, var(--color-failure, var(--failure, #fb7185)) 30%, transparent);}.ds-button:focus-visible{outline:2px solid var(--color-primary, var(--primary, #8b5cf6));outline-offset:2px;border-color:var(--color-primary, var(--primary, #8b5cf6));box-shadow:0 0 0 3px color-mix(in oklab, var(--color-primary, var(--primary, #8b5cf6)) 50%, transparent);}.ds-button:active:not([aria-haspopup]){transform:translateY(1px)}.ds-button:disabled{opacity:.5;pointer-events:none}@media(prefers-reduced-motion:reduce){.ds-button{transition-duration:.01ms}}"
+    },
+    {
+      "name": "Bouton link",
+      "kind": "button",
+      "refersTo": "button-link",
+      "description": "Variante existante de button.tsx, taille standard et apparence sombre.",
+      "html": "<button class=\"ds-button ds-button-link\" type=\"button\">Voir mes demandes</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;height:2rem;padding:0 .625rem;border:1px solid transparent;border-radius:var(--radius-lg, var(--radius, 0.75rem));font-family:var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);font-size:.875rem;font-weight:500;white-space:nowrap;transition:all .15s;cursor:pointer;}.ds-button-link{background:transparent;color:var(--color-primary, var(--primary, #8b5cf6));text-underline-offset:4px;}.ds-button-link:hover{text-decoration:underline;}.ds-button:focus-visible{outline:2px solid var(--color-primary, var(--primary, #8b5cf6));outline-offset:2px;border-color:var(--color-primary, var(--primary, #8b5cf6));box-shadow:0 0 0 3px color-mix(in oklab, var(--color-primary, var(--primary, #8b5cf6)) 50%, transparent);}.ds-button:active:not([aria-haspopup]){transform:translateY(1px)}.ds-button:disabled{opacity:.5;pointer-events:none}@media(prefers-reduced-motion:reduce){.ds-button{transition-duration:.01ms}}"
+    },
+    {
+      "name": "Champ de saisie",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Input de bibliothèque ; label associé ajouté à la démonstration.",
+      "html": "<label class=\"ds-label\" for=\"ds-title\">Titre</label><input id=\"ds-title\" class=\"ds-input\" placeholder=\"Titre du contenu\" />",
+      "css": ".ds-label{display:block;color:var(--color-foreground, var(--foreground, #ece9f7));font-family:var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);font-size:.875rem;font-weight:500;margin-bottom:.5rem}.ds-input{width:100%;min-width:0;height:2rem;padding:.25rem .625rem;border:1px solid var(--color-input, var(--input, rgb(167 139 250 / 0.18)));border-radius:var(--radius-lg, var(--radius, 0.75rem));background:color-mix(in oklab, var(--color-input, var(--input, rgb(167 139 250 / 0.18))) 30%, transparent);color:var(--color-foreground, var(--foreground, #ece9f7));font-family:var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);font-size:1rem;transition:color .15s,background-color .15s,border-color .15s}.ds-input::placeholder{color:var(--color-muted-foreground, var(--muted-foreground, #a9a2c6))}.ds-input:hover{border-color:var(--color-input, var(--input, rgb(167 139 250 / 0.18)))}.ds-input:focus-visible{outline:2px solid var(--color-primary, var(--primary, #8b5cf6));outline-offset:2px;border-color:var(--color-primary, var(--primary, #8b5cf6));box-shadow:0 0 0 3px color-mix(in oklab, var(--color-primary, var(--primary, #8b5cf6)) 50%, transparent);}.ds-input:disabled{opacity:.5;cursor:not-allowed;pointer-events:none;background:color-mix(in oklab, var(--color-input, var(--input, rgb(167 139 250 / 0.18))) 80%, transparent)}.ds-input[aria-invalid=true]{border-color:color-mix(in oklab, var(--color-failure, var(--failure, #fb7185)) 50%, transparent);box-shadow:0 0 0 3px color-mix(in oklab, var(--color-failure, var(--failure, #fb7185)) 40%, transparent)}@media(min-width:48rem){.ds-input{font-size:.875rem}}@media(prefers-reduced-motion:reduce){.ds-input{transition-duration:.01ms}}"
+    },
+    {
+      "name": "Navigation principale",
+      "kind": "nav",
+      "refersTo": "navigation",
+      "description": "Liens avec soulignement violet de la page active.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Navigation principale\"><a class=\"ds-nav-link\" href=\"#accueil\">Accueil</a><a class=\"ds-nav-link\" href=\"#demandes\" aria-current=\"page\">Mes demandes</a><a class=\"ds-nav-link\" href=\"#compte\">Mon compte</a></nav>",
+      "css": ".ds-nav{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center}.ds-nav-link{position:relative;padding:.5rem .75rem;border-radius:var(--radius-lg, var(--radius, 0.75rem));color:var(--color-muted-foreground, var(--muted-foreground, #a9a2c6));text-decoration:none;white-space:nowrap;font-family:var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);font-size:.875rem;font-weight:500;transition:color .15s}.ds-nav-link:hover,.ds-nav-link[aria-current=page]{color:var(--color-foreground, var(--foreground, #ece9f7))}.ds-nav-link[aria-current=page]::after{content:'';position:absolute;left:.75rem;right:.75rem;bottom:-1px;height:1px;background:var(--color-primary, var(--primary, #8b5cf6))}.ds-nav-link:focus-visible{outline:2px solid var(--color-primary, var(--primary, #8b5cf6));outline-offset:2px}@media(prefers-reduced-motion:reduce){.ds-nav-link{transition-duration:.01ms}}"
+    },
+    {
+      "name": "État en attente",
+      "kind": "chip",
+      "refersTo": "status-pending",
+      "description": "Badge de demande non interactif, point décoratif et statut écrit.",
+      "html": "<span class=\"ds-status\"><span class=\"ds-status-dot\" aria-hidden=\"true\"></span>En attente d’approbation</span>",
+      "css": ".ds-status{display:inline-flex;align-items:center;gap:.375rem;border-radius:9999px;border:1px solid color-mix(in oklab, var(--color-pending, var(--pending, #f59e0b)) 30%, transparent);padding:.125rem .625rem;background:color-mix(in oklab, var(--color-pending, var(--pending, #f59e0b)) 15%, transparent);color:var(--color-pending, var(--pending, #f59e0b));font-family:var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);font-size:.75rem;font-weight:500;line-height:1rem}.ds-status-dot{width:.375rem;height:.375rem;border-radius:9999px;background:currentColor}"
+    },
+    {
+      "name": "Carte",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Panneau générique statique, avec anneau et espacement de la variante standard.",
+      "html": "<section class=\"ds-card\"><h2 class=\"ds-card-title\">Mes demandes</h2><p class=\"ds-card-description\">Retrouvez le suivi de vos demandes.</p></section>",
+      "css": ".ds-card{display:flex;flex-direction:column;gap:1rem;padding:1rem;border-radius:var(--radius-xl,1.05rem);background:var(--color-card, var(--card, #15121f));color:var(--color-foreground, var(--foreground, #ece9f7));box-shadow:0 0 0 1px color-mix(in oklab, var(--color-foreground, var(--foreground, #ece9f7)) 10%,transparent);font-family:var(--font-sans, Geist, ui-sans-serif, system-ui, sans-serif);font-size:.875rem}.ds-card-title{margin:0;font-size:1rem;font-weight:500;line-height:1.375}.ds-card-description{margin:0;color:var(--color-muted-foreground, var(--muted-foreground, #a9a2c6))}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Nuit violette — poste de projection",
+    "overview": "Astria est un écran nocturne où les affiches apportent l’image et où la lumière renseigne l’action et l’état. Le fond violet presque noir, les panneaux ton sur ton et les textes lavande maintiennent une continuité entre catalogue, compte et administration.\n\nLe système existant sert des tâches concrètes : trouver, demander, suivre et configurer. Bricolage Grotesque signe les titres ; Geist porte les explications et contrôles. Les nouvelles surfaces étendent ce monde sans remplacer sa palette, ses polices ou ses composants. Le contrat de mode reste dans le brief de surface.",
+    "keyCharacteristics": [
+      "Fond sombre teinté violet et surfaces discrètes.",
+      "Titres expressifs, contrôles compacts et textes lisibles.",
+      "États nommés accompagnés d’un accent coloré.",
+      "Faisceau de disponibilité sur les affiches et navigation à barre unique."
+    ],
+    "rules": [
+      {
+        "name": "The État lisible Rule",
+        "body": "Conserver le libellé d’état avec sa couleur et ne pas annoncer une disponibilité non vérifiée.",
+        "section": "colors"
+      },
+      {
+        "name": "The Titre entier Rule",
+        "body": "Garder les titres lisibles sur mobile et les contrôles séparés du texte ; ne pas imposer une seule ligne aux titres longs.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "**Do** étendre la palette et les composants existants de Nuit violette.",
+      "**Do** accompagner chaque état d’un libellé lisible et conserver le focus visible.",
+      "**Do** laisser les titres et formulaires revenir à la ligne sur mobile.",
+      "**Do** utiliser les images du catalogue et les états réels, avec des replis explicites quand une intégration manque."
+    ],
+    "donts": [
+      "**Don't** remplacer Bricolage Grotesque, Geist ou la palette par une nouvelle identité pendant une extension.",
+      "**Don't** transformer les sections de compte ou d’administration en une accumulation de cartes décoratives.",
+      "**Don't** inventer une disponibilité ou une progression automatique pour habiller un état vide.",
+      "**Don't** ajouter une animation qui contourne la préférence de mouvement réduit."
+    ]
+  }
+}

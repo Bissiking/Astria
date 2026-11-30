@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
+import { auth } from "@/modules/auth";
 import { PermissionError, requirePermission as check, type Identity } from "@/modules/permissions";
 import type { PermissionKey } from "@/modules/permissions/catalog";
+import { db } from "@/lib/db";
 
 export class HttpError extends Error {
   constructor(
@@ -41,7 +43,7 @@ export function errorResponse(error: unknown): NextResponse {
     );
   }
 
-  console.error("[api] erreur non gérée", error);
+  console.error("[api] erreur interne", error instanceof Error ? error.name : "UnknownError");
   return NextResponse.json(
     { error: { code: "INTERNAL", message: "Erreur interne" } },
     { status: 500 },
@@ -51,6 +53,15 @@ export function errorResponse(error: unknown): NextResponse {
 /** Enveloppe standard d'un Route Handler : capture l'erreur et la sérialise. */
 export function handle(fn: () => Promise<NextResponse>): Promise<NextResponse> {
   return fn().catch((error) => errorResponse(error));
+}
+
+/** Exige une session (API), sinon 401. */
+export async function requireApiIdentity(): Promise<Identity> {
+  const session = await auth();
+  if (!session?.user?.sub) throw unauthorized();
+  const user = await db.user.findUnique({ where: { subject: session.user.sub }, select: { isActive: true, roles: true } });
+  if (!user?.isActive) throw forbidden();
+  return { subject: session.user.sub, roles: user.roles };
 }
 
 /** Exige une session, puis une permission. */

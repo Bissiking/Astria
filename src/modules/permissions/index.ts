@@ -30,7 +30,7 @@ export const resolvePermissions = cache(async (identity: Identity): Promise<Perm
     return new Set();
   }
 
-  const roles = new Set([...identity.roles, ...user.roleMappings.map((m) => m.role)]);
+  const roles = new Set([...user.roles, ...user.roleMappings.map((m) => m.role)]);
   const keys = [...roles, ...(user.userPermissions.map((p) => p.permissionKey) as string[])];
 
   const rolePerms = keys.length
@@ -40,7 +40,8 @@ export const resolvePermissions = cache(async (identity: Identity): Promise<Perm
       })
     : [];
 
-  const granted = new Set<string>(rolePerms.map((p) => p.permissionKey));
+  // Tout compte actif peut demander ; un refus individuel reste prioritaire.
+  const granted = new Set<string>(["request.movie", "request.series", "request.music", "request.game", ...rolePerms.map((p) => p.permissionKey)]);
 
   // Overrides individuels : ils priment sur les rôles, dans les deux sens.
   for (const override of user.userPermissions) {

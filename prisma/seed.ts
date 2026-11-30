@@ -12,8 +12,10 @@ const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
   user: [
     "request.movie",
     "request.series",
+    "request.music",
     "request.autoApprove.movie",
     "request.autoApprove.series",
+    "request.autoApprove.music",
     "request.manageOwn",
   ],
 };
@@ -24,8 +26,11 @@ const DEFAULT_INTEGRATIONS = [
   { kind: "JELLYFIN" as const, label: "Jellyfin", settings: {} },
   { kind: "RADARR" as const, label: "Radarr", settings: {} },
   { kind: "SONARR" as const, label: "Sonarr", settings: {} },
+  { kind: "LIDARR" as const, label: "Lidarr", settings: {} },
   { kind: "GOTIFY" as const, label: "Gotify", settings: {} },
   { kind: "QBITTORRENT" as const, label: "qBittorrent", settings: {} },
+  { kind: "ROMM" as const, label: "RomM", settings: {} },
+  { kind: "FILEBROWSER" as const, label: "FileBrowser Quantum", settings: {} },
 ] as const;
 
 async function main() {

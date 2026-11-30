@@ -16,35 +16,25 @@ Important Details
 - Projet scaffoldé via dossier temp C:\Users\mathe\AppData\Local\Temp\opencode\jellywish car create-next-app refuse un nom avec majuscules ; repo git existant conservé (commit 5c057c9 Initial commit).
 Work State
 Completed
-- docker-compose.yml créé, docker compose up -d → postgres + redis UP.
-- prisma/schema.prisma complet rédigé : User, RoleMapping, Permission, RolePermission, UserPermission, Request, RequestItem, RequestStatusHistory, ApprovalRule, ApprovalRuleCondition, ReleaseRule, ReleaseRuleCondition, ReleaseCandidate, ReleaseDecision, Integration, IntegrationHealth, NotificationPreference, NotificationHistory, WorkflowTask, Setting, AuditLog ; enums MediaType, RequestStatus, DecisionOutcome, RuleResult, MatchMode, ReleaseAction, IntegrationKind, HealthStatus, NotificationEvent, TaskStatus. (modèle Session supprimé.)
-- Migration appliquée : prisma\migrations\20261005145513_init\migration.sql ; npx prisma generate OK → src/generated/prisma.
-- .env (secret AUTH_SECRET=xltrdTo7zDAS1koTAthyYpYEYatIqI7UsHWyVwGWXH4) et .env.example écrits.
-- Fichiers créés :
-- src/lib/env.ts (zod lazy env(), integrationConfigured())
-- src/lib/db.ts (singleton db avec PrismaPg)
-- src/lib/api.ts (HttpError, errorResponse, handle, requireApiPermission)
-- src/modules/permissions/catalog.ts (10 permissions : request.movie, request.series, request.autoApprove.movie/series, request.4k, request.unlimited, request.manageOwn, requests.manageAll, settings.manage, admin)
-- src/modules/permissions/index.ts (resolvePermissions (cache React), can, canAll, grantedPermissions, requirePermission, PermissionError)
-- src/modules/auth/kyros-profile.ts (KyrosProfile, normalizeRoles)
-- src/modules/auth/kyros.ts (kyros(): OIDCConfig, KyrosUser)
-- src/modules/auth/config.ts (authConfig sans provider/DB, pages.signIn: "/signin", authorized callback)
-- src/modules/auth/provision.ts (provisionKyrosUser : upsert user + sync RoleMapping + audit auth.login)
-- src/modules/auth/index.ts (NextAuth complet : callbacks jwt (provision) et session (id/sub/roles))
-- src/modules/auth/session.ts (getIdentity, requireIdentity, requireSession, requirePermission → redirect)
-- src/modules/audit/index.ts (audit())
-- src/types/next-auth.d.ts (augmentation Session/User/JWT)
-- src/app/api/auth/[...nextauth]/route.ts (GET, POST depuis handlers)
-- Dossiers Prisma inutiles supprimés (.claude, .windsurf ; .agents/skills conservé).
+- Ossature : docker-compose (PostgreSQL 17 + Redis 7), schéma Prisma 7 complet, 3 migrations appliquées (init, astria_requests_account, music_album), client Prisma généré.
+- Auth Kyros (provider custom OIDC/SSO v4), proxy Next 16, permissions résolues côté serveur, seed des permissions et des intégrations.
+- Interface « Nuit violette » : layout et navigation unique, accueil TMDB, recherche, fiches film/série, demandes par saison, suivi, compte, administration, sign-in, i18n FR.
+- Modules livrés : TMDB, Jellyfin (disponibilité + instantané de lecture), RomM/IGDB (jeux), musique (Deezer/iTunes/MusicBrainz + pages /music), demandes + quota partagé + file de favoris, dispatch Radarr/Sonarr/Lidarr, Gotify, jobs, audit, configuration des intégrations, FileBrowser en préparation seule.
+- Section Jeux coupée en production : entrée de navigation en dev uniquement, proxy → 404 sur /games, lignes de demande de jeux rendues sans lien mort.
+- Vérifications du 30/11/2026 : lint, typecheck, build, 10 tests unitaires, 2 tests e2e, npm audit 0, queue:once, migrate status — détails dans DOCS/VERIFICATION.md.
+- Documentation : README, PRODUCT.md, DESIGN.md, DOCS/SECURITY.md, DOCS/VERIFICATION.md ; musique et Lidarr ajoutés le 30/11 (variables LIDARR_URL/LIDARR_API_KEY comprises dans .env.example).
+
 Active
-- Écriture de src/proxy.ts : instance NextAuth(authConfig).auth exposée en export const proxy + export const config (matcher excluant /api/auth, /_next, statiques, /signin), puis vérification du comportement de redirection de l'authorized callback dans @auth/core/next-auth/index.js.
-- Todo list actuelle : (1) scaffold Next.js ✅ en cours→fait, (2) PG+Prisma ✅, (3) auth Kyros + permissions 🔶, (4) layout/identité JellyWish, (5) TMDB, (6) Jellyfin, (7) demandes + timeline, (8) Radarr/Sonarr, (9) règles d'approbation, (10) sélection de releases, (11) jobs/Gotify/admin, (12) lint+typecheck+build verts.
+- Aucune tâche en cours. L’arbre de travail n’est pas commité : tout le livré depuis le commit 8c53e67 « 0.1 » reste non committé.
+
 Blocked
-- Pas d'accès réel aux identifiants Kyros (KYROS_CLIENT_ID/SECRET vides) → flux OIDC non testable en bout à bout ; structure de claim roles (tableau vs chaîne) supposée, gérée par normalizeRoles.
-- npx prisma migrate dev a besoin de Docker UP (fait).
+- Pas d’accès réel aux identifiants Kyros (KYROS_CLIENT_ID/SECRET vides) → flux SSO non testable de bout en bout.
+- Recette connectée à faire avec RomM, Sonarr/Radarr/Lidarr, Gotify, un compte Jellyfin lié et FileBrowser.
+- `npm test` exige Docker UP (jellywish-postgres) ; `npm run test:e2e` exige en plus `npm run build` puis un serveur `APP_URL=http://localhost:3100 npx next start -p 3100`.
+
 Next Move
-1. Créer src/proxy.ts (export proxy = NextAuth(authConfig).auth, config.matcher protégeant tout sauf /api/auth/*, /signin, statiques) et vérifier dans node_modules/next-auth/index.js / @auth/core que authorized → false redirige bien vers /signin.
-2. Lancer npm run lint + npx tsc --noEmit + npm run build pour valider l'ossature, puis enchaîner sur la page /signin, le layout + navigation basé sur les permissions, et le seed des permissions (prisma/seed.ts : upsert Permission + RolePermission admin).
+1. Committer l’arbre de travail (découpage possible : ossature, musique/jeux, docs) pour ne pas perdre le livré.
+2. Recette connectée avec les accès réels, puis affiner au besoin les messages d’erreur d’intégration.
 Relevant Files
 - D:\DEV\NODEJS\JellyWish\DOCS\PROMPT.md : spec complète (flux, permissions §3, modèle §19, dossier modules §20, API §22, conventions §25).
 - D:\DEV\NODEJS\JellyWish\DOCS\Techno.md : stack imposée.
@@ -56,6 +46,6 @@ Relevant Files
 - D:\DEV\NODEJS\JellyWish\src\modules\permissions\ : catalog.ts, index.ts.
 - D:\DEV\NODEJS\JellyWish\src\lib\ : env.ts, db.ts, api.ts.
 - D:\DEV\NODEJS\JellyWish\src\types\next-auth.d.ts : augmentation des types de session.
-- D:\DEV\NODEJS\JellyWish\src\proxy.ts : à créer (protection des routes, Next 16).
+- D:\DEV\NODEJS\JellyWish\src\proxy.ts : protection des routes (export proxy + config matcher, Next 16).
 - D:\DEV\NODEJS\JellyWish\node_modules\next\dist\docs\ : docs Next 16 obligatoires avant code.
 - D:\DEV\NODEJS\JellyWish\AGENTS.md : avertissement breaking changes Next 16, régénéré par next dev.

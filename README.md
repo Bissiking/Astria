@@ -1,36 +1,103 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Astria
 
-## Getting Started
+Portail privé de demandes de films, séries, albums et jeux. Next.js 16 App Router, TypeScript, PostgreSQL / Prisma 7, authentification Kyros SSO v4.
 
-First, run the development server:
+## Installation
 
-```bash
+```powershell
+npm ci
+Copy-Item .env.example .env
+# Renseigner DATABASE_URL, APP_URL, AUTH_SECRET et les paramètres Kyros.
+npm run db:deploy
+npm run db:seed
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Conserver les valeurs de connexion PostgreSQL existantes lors du renommage : le nom de la base n’a pas changé. `AUTH_SECRET` doit être aléatoire ; les secrets restent exclusivement dans l’environnement serveur. Le build télécharge les polices Google pour les servir ensuite localement.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```powershell
+npm run build
+npm run start
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Demandes et priorité
 
-## Learn More
+- Tout compte **actif** reçoit les permissions de demande de film, série, album et jeu. Un refus individuel de permission reste applicable. L’approbation automatique nécessite une permission distincte.
+- Une demande de série porte sur **une saison**. La bascule « toutes les saisons » demande uniquement les saisons encore non demandées et impose une priorité basse, même pour un VIP.
+- Ordre de traitement : VIP (200), standard (100), série complète (10), puis date de création croissante dans chaque groupe. L’administration permet un envoi explicite des demandes approuvées à Sonarr, Radarr ou Lidarr.
+- Quota partagé entre films, séries, albums et jeux : 5 demandes non clôturées pour un compte standard, 10 pour un VIP par défaut. Le quota individuel prime sur celui du groupe ; la permission `request.unlimited` dispense du quota. Une demande refusée ou disponible libère une place.
+- Les favoris ne consomment pas le quota. Leur demande automatique est désactivée par défaut et peut être activée depuis « Mon compte ».
 
-To learn more about Next.js, take a look at the following resources:
+## Musique
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+La page **Musique** interroge Deezer (catalogue canonique, sans clé API) complété par iTunes ; les pochettes manquantes replient sur Cover Art Archive. La présence d’un album est vérifiée dans la bibliothèque musicale de Jellyfin, avec repli « Non vérifié » si Jellyfin est absent.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Une demande porte sur **un album entier**, consomme une place du quota partagé et se protège par les permissions `request.music` et `request.autoApprove.music`. L’envoi explicite part vers **Lidarr** : profil qualité et dossier racine vérifiés avant enregistrement, recherche à l’envoi désactivée par défaut. Un album déjà suivi par Lidarr conserve ses réglages. Le téléchargement et l’import restent gérés par Lidarr, sans synchronisation automatique côté Astria.
 
-## Deploy on Vercel
+## File automatique des favoris
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Lancer **un processus supervisé** en complément du serveur web :
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```powershell
+npm run queue:work
+```
+
+Il examine la file toutes les minutes. Un traitement ponctuel est aussi disponible :
+
+```powershell
+npm run queue:once
+```
+
+Alternative pour un ordonnanceur externe : configurer `QUEUE_CRON_SECRET` (32 caractères aléatoires minimum), puis appeler périodiquement `POST /api/jobs/queue` avec `Authorization: Bearer <secret>`. Le secret ne doit pas figurer dans l’URL. Le bouton d’administration permet un traitement manuel sans ordonnanceur.
+
+Une promotion par compte et par délai, avec contrôle du quota, du compte actif, des permissions et de la charge globale. Le délai par défaut est de **5 jours après la plus récente** des dates suivantes : ajout du favori, fin d’une demande, précédente promotion. Le premier départ attend donc aussi 5 jours. Les paramètres sont modifiables dans l’administration.
+
+Chaque passage tente au plus 5 promotions ; un bail PostgreSQL de 10 minutes empêche deux instances de traiter la même file en parallèle. Une erreur d’intégration reporte le favori. Un doublon ou un contenu déjà disponible désactive sa demande automatique. L’implémentation examine les 1000 favoris automatiques les plus anciens avant de les trier par priorité ; au-delà, la priorité VIP globale n’est pas garantie.
+
+## Intégrations
+
+| Service | Configuration serveur | Fonction livrée |
+| --- | --- | --- |
+| TMDB | `TMDB_API_KEY` | Catalogue et métadonnées vérifiées côté serveur |
+| Jellyfin | `JELLYFIN_URL`, `JELLYFIN_API_KEY` | Disponibilité et synchronisation manuelle des lectures |
+| Radarr | `RADARR_URL`, `RADARR_API_KEY` | Test, profils et dossiers vérifiés, envoi d’un film approuvé |
+| Sonarr | `SONARR_URL`, `SONARR_API_KEY` | Test, profils et dossiers vérifiés, envoi des seules saisons demandées |
+| Lidarr | `LIDARR_URL`, `LIDARR_API_KEY` | Test, profils et dossiers vérifiés, envoi d’un album approuvé |
+| RomM | `ROMM_URL`, `ROMM_API_KEY` | Plateformes, recherche de présence, demandes de jeux à traiter manuellement |
+| IGDB (Twitch) | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Catalogue de jeux, recherche multiplateforme, demandes de jeux à traiter manuellement |
+| Gotify | `GOTIFY_URL`, `GOTIFY_TOKEN` | Canal commun de l’équipe, événements configurables, journal d’envoi |
+| FileBrowser Quantum | `FILEBROWSER_URL`, `FILEBROWSER_API_KEY` | Préparation persistée : source et dossiers films/séries ; upload désactivé |
+
+Les adresses et secrets sont configurés dans l’environnement. L’interface admin affiche les adresses et l’état de présence des secrets, jamais leurs valeurs. Les clés ne sont pas enregistrées dans les paramètres JSON.
+
+La section **Jeux** est réservée au développement : l’entrée de navigation n’apparaît qu’avec `next dev`, et `/games` répond 404 en production. Les demandes et favoris de jeux déjà enregistrés restent visibles dans le suivi et le compte, sans lien vers la page coupée.
+
+Dans l’administration Sonarr/Radarr/Lidarr, choisir le profil qualité et le dossier racine. La recherche à l’envoi est **désactivée par défaut**. Si elle est activée, l’envoi explicite peut lancer les recherches et téléchargements gérés par le service. Les profils et chemins existants sont conservés lors de l’envoi d’un contenu déjà connu du service.
+
+Les étapes téléchargement/import/disponibilité ne sont pas synchronisées automatiquement dans cette version. L’administrateur peut clôturer une demande comme disponible. Les workflows déjà présents dans le schéma ne constituent pas un worker complet d’orchestration des releases. Les notifications Gotify partent lors d’une création ou d’une décision admin ; aucun jeton n’est nécessaire côté navigateur.
+
+## Mon compte et lectures
+
+Compteurs exacts de demandes (films, saisons, albums et jeux), approuvées, en attente, refusées, disponibles et en erreur. Liste de suivi des 100 dernières demandes de chaque catégorie.
+
+L’administrateur associe un identifiant Jellyfin après vérification de son propriétaire. Une association ne peut appartenir qu’à un seul compte Astria. Sa modification efface l’ancien instantané de lecture. Le propriétaire peut ensuite synchroniser ses films vus, épisodes vus, séries commencées et séries marquées vues, avec date de dernière lecture et compteur quand Jellyfin les fournit.
+
+Il s’agit d’un **instantané de l’état Jellyfin**, pas d’un historique exhaustif de chaque séance ni d’une connexion Trakt. Pas de correspondance automatique par email ou pseudo. Une synchronisation incomplète ne remplace pas les données existantes.
+
+## Vérifications
+
+```powershell
+npm test
+npm run lint
+npm run typecheck
+npm run build
+npm audit
+```
+
+Les tests métier utilisent un schéma PostgreSQL temporaire et des intégrations simulées. Le compte PostgreSQL de test doit pouvoir créer un schéma. Ils couvrent les permissions, révocation, saisons, priorité basse VIP, quota concurrent, quota partagé jeux/séries, jeux persistés, délai et traitement des favoris, Radarr existant non surveillé et protection des mutations JSON.
+
+Tests navigateur : démarrer un serveur de test avec `APP_URL=http://localhost:3100` sur le port 3100, puis `npm run test:e2e`. Chrome doit être installé (ou adapter le canal Playwright). Les sessions et demandes de test sont temporaires et supprimées après exécution. Les captures sont dans `.impeccable/review/` ; tailles 390, 1284 et 1440 px. Ne pas exécuter ces tests sur une base de production.
+
+Le correctif `effect@3.22.1` est imposé uniquement sous `@prisma/config` pour corriger [GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw) sans rétrograder Prisma. Revoir cet override lorsque Prisma intègre une version corrigée.
+
+Voir [DOCS/SECURITY.md](DOCS/SECURITY.md) pour les contrôles et leurs limites. Les contrats d’API de référence sont [RomM](https://docs.romm.app/latest/API-and-Development/API-Reference/), [Sonarr](https://sonarr.tv/docs/api/), [Radarr](https://radarr.video/docs/api/) et [Gotify](https://gotify.net/api-docs).

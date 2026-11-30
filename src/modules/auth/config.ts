@@ -17,7 +17,15 @@ export const authConfig = {
     error: "/signin",
   },
   callbacks: {
-    authorized({ auth }) {
+    authorized({ auth, request }) {
+      if (request.nextUrl.pathname === "/signin") return true;
+      // Les API renvoient leurs propres 401 JSON et contrôlent le compte actif.
+      if (request.nextUrl.pathname.startsWith("/api/")) return true;
+      // Section Jeux coupée en production, conservée en dev : un notFound()
+      // dans la page surviendrait après le démarrage du stream (200 + page vide).
+      if (request.nextUrl.pathname === "/games" && process.env.NODE_ENV === "production") {
+        return new Response(null, { status: 404 });
+      }
       return Boolean(auth?.user);
     },
   },

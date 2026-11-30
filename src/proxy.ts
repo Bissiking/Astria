@@ -15,8 +15,9 @@ export const config = {
     /*
      * Tout sauf :
      *  - les callbacks et endpoints d'authentification
+     *  - les relais SSO v4 Kyros (PAR / token), appelés avant la session
      *  - les assets statiques et la compilation Next
      */
-    "/((?!api/auth|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!api/auth|api/kyros|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };
