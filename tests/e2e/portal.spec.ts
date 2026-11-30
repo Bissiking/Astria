@@ -71,14 +71,18 @@ test("fiches, compte et administration sans débordement, ordinateur et mobile",
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: `.impeccable/review/${width === 1440 ? "desktop" : width === 390 ? "mobile" : "user-1284"}.png`, fullPage: true });
     if (width === 1284) continue;
-    // La section Jeux est coupée en production : elle reste accessible en dev uniquement.
-    for (const [route, title, name] of [["/account", "Mon compte", "account"], ["/music", "Musique", "music"]]) {
+    // Sections Jeux et Musique coupées en production : 404 au proxy, les pages
+    // restent accessibles avec `next dev`. Le suivi rend les demandes d'album
+    // sans lien mort.
+    for (const [route, title, name] of [["/account", "Mon compte", "account"], ["/requests", "Mes demandes", "requests"]]) {
       await page.goto(route);
       await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: `.impeccable/review/${name}-${width}.png`, fullPage: true });
     }
-    expect((await context.request.get("/games", { maxRedirects: 0 })).status()).toBe(404);
+    for (const cut of ["/games", "/music", "/music/123"]) {
+      expect((await context.request.get(cut, { maxRedirects: 0 })).status()).toBe(404);
+    }
     await page.goto("/media/tv/1399");
     await expect(page.getByLabel("Demander toutes les saisons")).toBeVisible();
     await page.getByLabel("Demander toutes les saisons").click();

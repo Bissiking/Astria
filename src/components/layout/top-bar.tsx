@@ -6,6 +6,7 @@ import { MobileNav } from "@/components/layout/mobile-nav";
 import { NavLinks, type NavLink } from "@/components/layout/nav-links";
 import { SearchInput } from "@/components/layout/search-input";
 import { UserMenu } from "@/components/layout/user-menu";
+import { isSectionEnabled } from "@/lib/sections";
 
 /**
  * Barre de navigation unique : identité, recherche globale, sections, compte.
@@ -28,12 +29,11 @@ export async function TopBar() {
   const links: NavLink[] = [
     { href: "/", label: t.nav.home },
     { href: "/requests", label: t.nav.requests },
-    { href: "/music", label: "Musique" },
   ];
-  // Section Jeux masquée en production : conservée uniquement en DEV.
-  if (process.env.NODE_ENV === "development") {
-    links.push({ href: "/games", label: "Jeux" });
-  }
+  // Sections coupées en production (voir src/lib/sections.ts) : Musique et Jeux
+  // n'apparaissent qu'avec `next dev`, en attente de Lidarr et RomM.
+  if (isSectionEnabled("music")) links.push({ href: "/music", label: "Musique" });
+  if (isSectionEnabled("games")) links.push({ href: "/games", label: "Jeux" });
   if (permissions.has("settings.manage") || permissions.has("admin") || permissions.has("requests.manageAll")) {
     links.push({ href: "/admin", label: t.nav.admin });
   }

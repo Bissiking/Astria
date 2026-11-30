@@ -30,6 +30,8 @@ npm run start
 
 ## Musique
 
+> **Coupée en production** : en attendant la bibliothèque Lidarr, la section suit la même recette que les Jeux (voir plus bas). Le code reste en place et se réactive en une ligne.
+
 La page **Musique** interroge Deezer (catalogue canonique, sans clé API) complété par iTunes ; les pochettes manquantes replient sur Cover Art Archive. La présence d’un album est vérifiée dans la bibliothèque musicale de Jellyfin, avec repli « Non vérifié » si Jellyfin est absent.
 
 Une demande porte sur **un album entier**, consomme une place du quota partagé et se protège par les permissions `request.music` et `request.autoApprove.music`. L’envoi explicite part vers **Lidarr** : profil qualité et dossier racine vérifiés avant enregistrement, recherche à l’envoi désactivée par défaut. Un album déjà suivi par Lidarr conserve ses réglages. Le téléchargement et l’import restent gérés par Lidarr, sans synchronisation automatique côté Astria.
@@ -70,7 +72,7 @@ Chaque passage tente au plus 5 promotions ; un bail PostgreSQL de 10 minutes emp
 
 Les adresses et secrets sont configurés dans l’environnement. L’interface admin affiche les adresses et l’état de présence des secrets, jamais leurs valeurs. Les clés ne sont pas enregistrées dans les paramètres JSON.
 
-La section **Jeux** est réservée au développement : l’entrée de navigation n’apparaît qu’avec `next dev`, et `/games` répond 404 en production. Les demandes et favoris de jeux déjà enregistrés restent visibles dans le suivi et le compte, sans lien vers la page coupée.
+Les sections **Musique** et **Jeux** sont réservées au développement : leur entrée de navigation n’apparaît qu’avec `next dev`, et `/music`, `/music/[id]` et `/games` répondent 404 en production. Leur bascule est unique, dans `DEV_ONLY_SECTIONS` (`src/lib/sections.ts`) : retirer une section de ce tableau la réactive partout (proxy, navigation, liens de demandes). Les demandes et favoris déjà enregistrés restent visibles dans le suivi et le compte, sans lien vers les pages coupées.
 
 Dans l’administration Sonarr/Radarr/Lidarr, choisir le profil qualité et le dossier racine. La recherche à l’envoi est **désactivée par défaut**. Si elle est activée, l’envoi explicite peut lancer les recherches et téléchargements gérés par le service. Les profils et chemins existants sont conservés lors de l’envoi d’un contenu déjà connu du service.
 

@@ -1,7 +1,9 @@
 import { SearchX } from "lucide-react";
+import { notFound } from "next/navigation";
 import { MusicError, searchMusic } from "@/modules/music";
 import { availabilityKey, resolveAvailability } from "@/modules/media";
 import { getDictionary } from "@/lib/i18n";
+import { isSectionEnabled } from "@/lib/sections";
 import { MusicCard } from "@/components/music/music-card";
 import { SearchInput } from "@/components/layout/search-input";
 
@@ -14,6 +16,10 @@ export default async function MusicPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
+  // Section Musique coupée en production (le proxy répond déjà 404) : défense
+  // au rendu, comme pour les Jeux.
+  if (!isSectionEnabled("music")) notFound();
+
   const t = getDictionary();
   const { q = "" } = await searchParams;
   const query = q.trim();

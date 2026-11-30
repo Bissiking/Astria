@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Inbox } from "lucide-react";
 import { db } from "@/lib/db";
 import { toRouteMediaType } from "@/lib/media-type";
+import { isSectionEnabled } from "@/lib/sections";
 import { requireSession } from "@/modules/auth/session";
 import { getDictionary } from "@/lib/i18n";
 import { RequestStatusBadge } from "@/components/requests/status-badge";
@@ -28,11 +29,14 @@ export default async function RequestsPage() {
     take: 100,
   });
   const gameRequests = await db.gameRequest.findMany({ where: { userId: session.user.id }, orderBy: { createdAt: "desc" }, take: 100 });
-  // Section Jeux coupée en production : les demandes de jeux restent visibles, sans lien mort.
-  const gamesHref = process.env.NODE_ENV === "development" ? "/games" : null;
+  // Sections Jeux et Musique coupées en production : leurs demandes restent
+  // visibles dans le suivi, mais rendues sans lien mort.
+  const gamesHref = isSectionEnabled("games") ? "/games" : null;
   const requests = [...mediaRequests.map((r) => {
     const isAlbum = r.mediaType === "ALBUM";
-    const href = isAlbum ? `/music/${r.tmdbId}` : `/media/${toRouteMediaType(r.mediaType)}/${r.tmdbId}`;
+    const href = isAlbum
+      ? (isSectionEnabled("music") ? `/music/${r.tmdbId}` : null)
+      : `/media/${toRouteMediaType(r.mediaType)}/${r.tmdbId}`;
     const scope = r.mediaType === "SERIES"
       ? r.scopeKey === "all" ? "Toutes les saisons" : `Saison ${r.requestedSeasons.join(", ")}`
       : isAlbum ? "Album" : "Film";

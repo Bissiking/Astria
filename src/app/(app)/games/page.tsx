@@ -2,6 +2,7 @@ import { SearchX } from "lucide-react";
 import { notFound } from "next/navigation";
 import { requireIdentity } from "@/modules/auth/session";
 import { HttpError } from "@/lib/api";
+import { isSectionEnabled } from "@/lib/sections";
 import { igdbSearchGames, type Game } from "@/modules/igdb/client";
 import { rommPlatforms, type Platform } from "@/modules/romm/client";
 import { ActionForm } from "@/components/action-form";
@@ -16,8 +17,8 @@ export default async function GamesPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
-  // Section Jeux conservée en DEV uniquement : masquée en production.
-  if (process.env.NODE_ENV !== "development") notFound();
+  // Section Jeux coupée en production (le proxy répond déjà 404) : défense au rendu.
+  if (!isSectionEnabled("games")) notFound();
 
   await requireIdentity();
   const { q = "" } = await searchParams;

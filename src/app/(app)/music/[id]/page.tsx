@@ -7,6 +7,7 @@ import { MusicError, musicDetails } from "@/modules/music";
 import { availabilityKey, resolveAvailability } from "@/modules/media";
 import { db } from "@/lib/db";
 import { getDictionary } from "@/lib/i18n";
+import { isSectionEnabled } from "@/lib/sections";
 import { MusicRequestButton } from "@/components/music/request-button";
 import { RequestedBadge } from "@/components/media/request-button";
 import { availabilityLabel } from "@/components/media/media-card";
@@ -34,6 +35,10 @@ function formatDuration(totalSeconds: number | null): string | null {
 }
 
 export default async function AlbumPage({ params }: { params: Promise<Params> }) {
+  // Section Musique coupée en production (le proxy répond déjà 404) : défense
+  // au rendu, comme pour les Jeux.
+  if (!isSectionEnabled("music")) notFound();
+
   const { id } = await params;
   const albumId = Number(id);
   if (!Number.isInteger(albumId) || albumId <= 0) notFound();
