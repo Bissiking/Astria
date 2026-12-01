@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { AUTO_APPROVE_KEYS } from "../src/modules/permissions/catalog";
 
 // Fixtures temporaires et services simulés : aucune écriture vers les intégrations.
 const subjects: string[] = [];
@@ -100,6 +101,41 @@ test("un compte sans rôle peut demander ; un compte désactivé et un refus ind
   await db.permission.upsert({ where: { key: "request.series" }, create: { key: "request.series" }, update: {} });
   await db.userPermission.create({ data: { userId: active.id, permissionKey: "request.series", granted: false } });
   assert.equal(await can(active.identity, "request.series"), false);
+});
+
+test("le VIP se détecte sur le rôle Kyros namespacé astria:vip", async () => {
+  const { isVip } = await import("../src/modules/requests/policy");
+  assert.equal(isVip(["astria:vip"]), true);
+  assert.equal(isVip(["vip"]), true);
+  assert.equal(isVip(["ASTRIA:Vip"]), true);
+  assert.equal(isVip(["astria:admin"]), false);
+  assert.equal(isVip([], true), true);
+});
+
+test("l’approbation automatique se règle par compte et prime sur les rôles", async () => {
+  const account = await user();
+  for (const key of [...AUTO_APPROVE_KEYS, "admin"]) await db.permission.upsert({ where: { key }, create: { key }, update: {} });
+
+  // Sans réglage individuel, la demande reste en attente.
+  assert.equal((await series(account.identity, 1, 999100)).status, "PENDING");
+
+  // Activation : les trois clés suivent la case, la demande suivante est approuvée.
+  for (const key of AUTO_APPROVE_KEYS) await db.userPermission.create({ data: { userId: account.id, permissionKey: key, granted: true } });
+  const approved = await series(account.identity, 2, 999100);
+  assert.equal(approved.status, "APPROVED");
+  assert.equal(approved.decision, "AUTO_APPROVED");
+
+  // Désactivation : le refus individuel bat le super-droit `admin`.
+  await db.rolePermission.upsert({ where: { role_permissionKey: { role: "admin", permissionKey: "admin" } }, create: { role: "admin", permissionKey: "admin" }, update: {} });
+  await db.user.update({ where: { id: account.id }, data: { roles: ["admin"] } });
+  assert.equal(await can(account.identity, "request.unlimited"), true);
+  await db.userPermission.updateMany({ where: { userId: account.id }, data: { granted: false } });
+  assert.equal(await can(account.identity, "request.autoApprove.movie"), false);
+  assert.equal(await can(account.identity, "request.autoApprove.series"), false);
+  assert.equal(await can(account.identity, "request.autoApprove.music"), false);
+  // Les autres permissions du rôle restent accordées.
+  assert.equal(await can(account.identity, "request.unlimited"), true);
+  assert.equal((await series(account.identity, 3, 999100)).status, "PENDING");
 });
 
 test("les saisons créent des demandes distinctes ; toutes les saisons restent en priorité basse même pour un VIP", async () => {

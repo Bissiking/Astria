@@ -25,3 +25,13 @@ export const PERMISSIONS = [
 export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
 
 export const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key) as PermissionKey[];
+
+/**
+ * Clés d'approbation automatique : un seul réglage administrateur
+ * les accorde ou les retire ensemble, par compte.
+ */
+export const AUTO_APPROVE_KEYS = [
+  "request.autoApprove.movie",
+  "request.autoApprove.series",
+  "request.autoApprove.music",
+] as const satisfies readonly PermissionKey[];

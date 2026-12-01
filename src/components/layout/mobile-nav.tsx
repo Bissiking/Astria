@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { signOut } from "next-auth/react";
-import { LogOut, Menu, X } from "lucide-react";
+import { LogOut, Menu, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -18,11 +19,14 @@ import type { SessionUser } from "@/components/layout/user-menu";
 export function MobileNav({
   links,
   user,
+  admin,
   labels,
 }: {
   links: NavLink[];
   user: SessionUser;
-  labels: { openMenu: string; closeMenu: string; signOut: string };
+  /** Droit d'ouvrir /admin : affiche l'entrée dans ce menu. */
+  admin: boolean;
+  labels: { openMenu: string; closeMenu: string; admin: string; signOut: string };
 }) {
   const [open, setOpen] = useState(false);
 
@@ -51,6 +55,19 @@ export function MobileNav({
 
         <div className="mt-auto space-y-3 border-t border-border/60 pt-4">
           <p className="truncate px-1 text-sm font-medium">{user.name ?? user.email}</p>
+          {admin ? (
+            <Button
+              variant="ghost"
+              className="w-full justify-start gap-2 px-2"
+              asChild
+              onClick={() => setOpen(false)}
+            >
+              <Link href="/admin">
+                <ShieldCheck aria-hidden="true" className="size-4" />
+                {labels.admin}
+              </Link>
+            </Button>
+          ) : null}
           <Button
             variant="outline"
             className="w-full justify-start gap-2 border-border/60 bg-transparent"

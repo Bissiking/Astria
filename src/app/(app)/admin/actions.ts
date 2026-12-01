@@ -5,10 +5,12 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/modules/auth/session";
 import { can } from "@/modules/permissions";
 import { policySchema, activeWhere, isVip } from "@/modules/requests/policy";
+import { AUTO_APPROVE_KEYS } from "@/modules/permissions/catalog";
 import { arrSettingsSchema, arrOptions, arrJson, externalJson } from "@/modules/integrations/config";
 import { rommPlatforms } from "@/modules/romm/client";
 import { qbittorrentVersion } from "@/modules/qbittorrent/client";
 import { processFavoriteQueue } from "@/modules/requests/queue";
+import { jellyfinAuthHeaders } from "@/modules/jellyfin/client";
 import { env } from "@/lib/env";
 import { audit } from "@/modules/audit";
 import { actionError } from "@/lib/action-error";
@@ -38,6 +40,8 @@ export async function saveUser(_prev: ActionState, form: FormData): Promise<Acti
   const { user: admin } = await actor("admin");
   try {
     const input = z.object({ id: z.string().cuid(), isActive: z.enum(["true", "false"]), isVip: z.enum(["true", "false"]), requestLimit: z.string().regex(/^\d{0,3}$/), jellyfinUserId: z.string().trim().regex(/^([a-fA-F0-9-]{32,36})?$/) }).parse(Object.fromEntries(form));
+    // Case à cocher : elle rend l'override explicite et prioritaire sur les rôles.
+    const autoApprove = form.get("autoApprove") === "on";
     if (input.id === admin.id && input.isActive === "false") throw badRequest("Vous ne pouvez pas désactiver votre propre compte.");
     const limit = input.requestLimit ? Number(input.requestLimit) : null;
     if (limit !== null && (limit < 1 || limit > 100)) throw badRequest("Le quota doit être compris entre 1 et 100.");
@@ -45,16 +49,24 @@ export async function saveUser(_prev: ActionState, form: FormData): Promise<Acti
     const jellyfinUserId = input.jellyfinUserId.replace(/-/g, "").toLowerCase() || null;
     if (jellyfinUserId && jellyfinUserId !== target.jellyfinUserId) {
       const e = env();
-      const remote = await externalJson<{ Id: string; Name: string }>(e.JELLYFIN_URL, `/Users/${jellyfinUserId}`, { "X-Emby-Token": e.JELLYFIN_API_KEY });
+      const remote = await externalJson<{ Id: string; Name: string }>(e.JELLYFIN_URL, `/Users/${jellyfinUserId}`, jellyfinAuthHeaders());
       if (remote.Id.replace(/-/g, "").toLowerCase() !== jellyfinUserId) throw badRequest("Compte Jellyfin introuvable");
     }
     await db.$transaction(async (tx) => {
       const updated = await tx.user.update({ where: { id: input.id }, data: { isActive: input.isActive === "true", isVip: input.isVip === "true", requestLimit: limit, jellyfinUserId, ...(jellyfinUserId !== target.jellyfinUserId ? { watchSyncedAt: null } : {}) } });
       if (jellyfinUserId !== target.jellyfinUserId) await tx.watchedItem.deleteMany({ where: { userId: input.id } });
+      // Approbation automatique : les trois clés suivent la case, ensemble.
+      for (const permissionKey of AUTO_APPROVE_KEYS) {
+        await tx.userPermission.upsert({
+          where: { userId_permissionKey: { userId: input.id, permissionKey } },
+          create: { userId: input.id, permissionKey, granted: autoApprove },
+          update: { granted: autoApprove },
+        });
+      }
       const priority = isVip(updated.roles, updated.isVip) ? 200 : 100;
       await tx.request.updateMany({ where: { userId: input.id, ...activeWhere, NOT: { scopeKey: "all", mediaType: "SERIES" } }, data: { priority } });
       await tx.gameRequest.updateMany({ where: { userId: input.id, ...activeWhere }, data: { priority } });
-      await tx.auditLog.create({ data: { actorUserId: admin.id, action: "user.update", target: input.id, metadata: { active: updated.isActive, vip: updated.isVip, limit, jellyfinLinked: Boolean(jellyfinUserId) } } });
+      await tx.auditLog.create({ data: { actorUserId: admin.id, action: "user.update", target: input.id, metadata: { active: updated.isActive, vip: updated.isVip, limit, jellyfinLinked: Boolean(jellyfinUserId), autoApprove } } });
     });
     refreshAdmin(); return { message: "Utilisateur mis à jour." };
   } catch (error) {

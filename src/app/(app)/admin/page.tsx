@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { requireIdentity } from "@/modules/auth/session";
-import { can } from "@/modules/permissions";
+import { can, autoApproveFrom, combinePermissions } from "@/modules/permissions";
 import { redirect } from "next/navigation";
 import { env } from "@/lib/env";
 import { requestPolicy, activeWhere } from "@/modules/requests/policy";
@@ -18,18 +18,38 @@ export default async function AdminPage() {
   const identity = await requireIdentity();
   const [settings, usersAllowed, requestsAllowed] = await Promise.all([can(identity, "settings.manage"), can(identity, "admin"), can(identity, "requests.manageAll")]);
   if (!settings && !usersAllowed && !requestsAllowed) redirect("/forbidden");
-  const [policy, users, media, games, integrations, notifySetting] = await Promise.all([
+  const [policy, users, media, games, integrations, notifySetting, rolePermissions] = await Promise.all([
     requestPolicy(),
-    usersAllowed ? db.user.findMany({ orderBy: { createdAt: "desc" }, take: 200 }) : [],
+    usersAllowed
+      ? db.user.findMany({
+          orderBy: { createdAt: "desc" },
+          take: 200,
+          include: {
+            userPermissions: { select: { permissionKey: true, granted: true } },
+            roleMappings: { select: { role: true } },
+          },
+        })
+      : [],
     requestsAllowed ? db.request.findMany({ where: activeWhere, orderBy: [{ priority: "desc" }, { createdAt: "asc" }], take: 100, include: { user: { select: { name: true } } } }) : [],
     requestsAllowed ? db.gameRequest.findMany({ where: activeWhere, orderBy: [{ priority: "desc" }, { createdAt: "asc" }], take: 100, include: { user: { select: { name: true } } } }) : [],
     settings ? db.integration.findMany() : [],
     settings ? db.setting.findUnique({ where: { key: "notifications.gotify" } }) : null,
+    usersAllowed ? db.rolePermission.findMany({ select: { role: true, permissionKey: true } }) : [],
   ]);
   const e = env();
   const notification = (notifySetting?.value ?? {}) as Record<string, boolean>;
   const fileBrowser = (integrations.find((i) => i.kind === "FILEBROWSER")?.settings ?? {}) as Record<string, string>;
   const queue = [...media.map((r) => ({ ...r, kind: "media" as const, scope: r.mediaType === "MOVIE" ? "Film" : r.mediaType === "ALBUM" ? "Album" : r.scopeKey === "all" ? "Toutes les saisons" : `Saison ${r.requestedSeasons.join(", ")}` })), ...games.map((r) => ({ ...r, kind: "game" as const, scope: r.platformName }))].sort((a, b) => b.priority - a.priority || a.createdAt.getTime() - b.createdAt.getTime());
+  // Permissions par rôle, lues une seule fois : l'état de la case à cocher est l'état effectif.
+  const permissionsByRole = new Map<string, string[]>();
+  for (const { role, permissionKey } of rolePermissions) {
+    permissionsByRole.set(role, [...(permissionsByRole.get(role) ?? []), permissionKey]);
+  }
+  const autoApproveOf = (user: (typeof users)[number]): boolean => {
+    const roles = [...new Set([...user.roles, ...user.roleMappings.map((m) => m.role)])];
+    const roleKeys = roles.flatMap((role) => permissionsByRole.get(role) ?? []);
+    return autoApproveFrom(combinePermissions(roleKeys, user.userPermissions));
+  };
   return <div className="page-shell">
     <h1 className="font-display text-3xl font-bold">Administration</h1>
     <p className="mt-3 text-muted-foreground">Comptes, file de demandes et connexions d’Astria.</p>
@@ -51,8 +71,13 @@ export default async function AdminPage() {
           <label className="form-label">Accès<select className="form-input" name="isActive" defaultValue={String(user.isActive)}><option value="true">Actif</option><option value="false">Désactivé</option></select></label>
           <label className="form-label">Priorité<select className="form-input" name="isVip" defaultValue={String(user.isVip)}><option value="false">Standard (ou rôle VIP Kyros)</option><option value="true">VIP</option></select></label>
           <label className="form-label">Quota individuel<input className="form-input" name="requestLimit" type="number" min={1} max={100} defaultValue={user.requestLimit ?? ""} placeholder="Quota du groupe" /></label>
-          <label className="form-label">Identifiant Jellyfin<input className="form-input" name="jellyfinUserId" defaultValue={user.jellyfinUserId ?? ""} maxLength={36} placeholder="UUID du compte vérifié" /></label>
+          <label className="form-label"><span>Identifiant Jellyfin <span className="text-muted-foreground">(repli de l’association automatique)</span></span><input className="form-input" name="jellyfinUserId" defaultValue={user.jellyfinUserId ?? ""} maxLength={36} placeholder="UUID du compte vérifié" /></label>
         </div>
+        <label className="flex items-center gap-3 text-sm">
+          <input type="checkbox" name="autoApprove" defaultChecked={autoApproveOf(user)} />
+          Approuver automatiquement ses demandes
+        </label>
+        <p className="text-xs text-muted-foreground">Option individuelle : elle prime sur les rôles Kyros, dans les deux sens.</p>
       </ActionForm></details></li>)}</ul>
     </section>}
     {settings && <>

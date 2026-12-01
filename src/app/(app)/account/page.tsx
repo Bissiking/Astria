@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { requireSession } from "@/modules/auth/session";
 import { activeRequestCount, isVip, requestPolicy } from "@/modules/requests/policy";
 import { ActionForm } from "@/components/action-form";
-import { synchronizeWatch, updateFavorite } from "./actions";
+import { synchronizeWatch, updateFavorite, linkJellyfin } from "./actions";
 
 export const metadata = { title: "Mon compte" };
 const date = (value: Date) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(value);
@@ -40,7 +40,14 @@ export default async function AccountPage() {
     </section>
     <section className="settings-section"><h2 className="font-display text-xl font-semibold">Mes lectures Jellyfin</h2>
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">Films vus, séries commencées et dernière lecture connue. Jellyfin fournit un état de lecture et un compteur, pas l’historique complet de chaque séance comme Trakt.</p>
-      {!user.jellyfinUserId ? <p className="text-sm text-pending">Votre compte Jellyfin n’est pas encore relié. Un administrateur doit vérifier l’association.</p> : <>
+      {!user.jellyfinUserId ? <div className="space-y-4">
+        <p className="text-sm text-pending">Votre compte Jellyfin n’est pas encore relié. Aucun identifiant à saisir : l’association se fait automatiquement à partir de votre nom Kyros.</p>
+        <ActionForm action={linkJellyfin} submitLabel="Relier mon compte Jellyfin">
+          <label className="form-label"><span>Nom de compte Jellyfin <span className="text-muted-foreground">(repli si l’association automatique échoue)</span></span>
+            <input className="form-input" name="jellyfinName" maxLength={120} autoComplete="off" placeholder="Ex. Mathéo HEMERY" />
+          </label>
+        </ActionForm>
+      </div> : <>
         <p className="text-sm">{watched.filter((w) => w.kind === "Movie").length} films vus · {new Set(watched.flatMap((w) => w.kind === "Series" ? [w.jellyfinItemId] : w.seriesId ? [w.seriesId] : [])).size} séries commencées · {watched.filter((w) => w.kind === "Episode").length} épisodes vus · {watched.filter((w) => w.kind === "Series").length} séries marquées vues</p>
         <p className="text-xs text-muted-foreground">{user.watchSyncedAt ? `Dernière synchronisation : ${date(user.watchSyncedAt)}` : "Aucune synchronisation pour le moment."}</p>
         <ActionForm action={synchronizeWatch} submitLabel="Synchroniser mes lectures" />

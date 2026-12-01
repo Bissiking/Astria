@@ -6,19 +6,27 @@ import { PERMISSIONS } from "../src/modules/permissions/catalog";
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const db = new PrismaClient({ adapter });
 
-/** Rôles Kyros → permissions accordées au démarrage. */
+/**
+ * Rôles Kyros → permissions accordées au démarrage.
+ *
+ * Les rôles Astria sont namespacés `astria:*` : Kyros est un SSO partagé, un
+ * rôle générique (`admin`, `user`) pourrait venir d'une autre application.
+ * Les mappings hérités non namespacés sont retirés au seed.
+ *
+ * L'approbation automatique n'appartient à aucun rôle : elle s'active
+ * individuellement depuis l'administration (override `UserPermission`).
+ */
 const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
-  admin: PERMISSIONS.map((p) => p.key),
-  user: [
-    "request.movie",
-    "request.series",
-    "request.music",
-    "request.autoApprove.movie",
-    "request.autoApprove.series",
-    "request.autoApprove.music",
-    "request.manageOwn",
-  ],
+  "astria:admin": PERMISSIONS.map((p) => p.key),
+  "astria:member": ["request.manageOwn"],
+  "astria:curator": ["requests.manageAll"],
+  "astria:settings": ["settings.manage"],
+  "astria:unlimited": ["request.unlimited"],
+  "astria:4k": ["request.4k"],
 };
+
+/** Rôles hérités (non namespacés) à retirer : ils ne viennent plus de Kyros. */
+const LEGACY_ROLES = ["admin", "user"];
 
 const DEFAULT_INTEGRATIONS = [
   { kind: "KYROS" as const, label: "Kyros OIDC", settings: {} },
@@ -51,6 +59,9 @@ async function main() {
       });
     }
   }
+
+  // Retire les mappings hérités non namespacés (voir DEFAULT_ROLE_PERMISSIONS).
+  await db.rolePermission.deleteMany({ where: { role: { in: LEGACY_ROLES } } });
 
   for (const integration of DEFAULT_INTEGRATIONS) {
     await db.integration.upsert({

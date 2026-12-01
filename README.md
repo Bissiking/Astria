@@ -85,7 +85,7 @@ Les étapes téléchargement/import/disponibilité ne sont pas synchronisées au
 
 Compteurs exacts de demandes (films, saisons, albums et jeux), approuvées, en attente, refusées, disponibles et en erreur. Liste de suivi des 100 dernières demandes de chaque catégorie.
 
-L’administrateur associe un identifiant Jellyfin après vérification de son propriétaire. Une association ne peut appartenir qu’à un seul compte Astria. Sa modification efface l’ancien instantané de lecture. Le propriétaire peut ensuite synchroniser ses films vus, épisodes vus, séries commencées et séries marquées vues, avec date de dernière lecture et compteur quand Jellyfin les fournit.
+L’association Jellyfin se résout côté serveur à partir de l’identité Kyros (nom d’affichage, puis identifiant) : aucun identifiant à saisir, et la liste des comptes Jellyfin ne quitte jamais le serveur. Si l’association automatique est introuvable ou ambiguë, le propriétaire saisit son nom de compte Jellyfin exact, vérifié au moment de la liaison. Une association ne peut appartenir qu’à un seul compte Astria. Sa modification efface l’ancien instantané de lecture. Le propriétaire peut ensuite synchroniser ses films vus, épisodes vus, séries commencées et séries marquées vues, avec date de dernière lecture et compteur quand Jellyfin les fournit ; chaque synchronisation n’interroge que son propre compte.
 
 Il s’agit d’un **instantané de l’état Jellyfin**, pas d’un historique exhaustif de chaque séance ni d’une connexion Trakt. Pas de correspondance automatique par email ou pseudo. Une synchronisation incomplète ne remplace pas les données existantes.
 

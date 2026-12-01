@@ -22,6 +22,15 @@ const TIMEOUT_MS = 6_000;
 const MAX_ATTEMPTS = 2;
 
 /**
+ * En-tête d'authentification unique de Jellyfin.
+ * `X-Emby-Token` est refusé en 401 : seul le format `MediaBrowser` est accepté.
+ * La clé reste un secret serveur, jamais exposée au navigateur.
+ */
+export function jellyfinAuthHeaders(apiKey = env().JELLYFIN_API_KEY): Record<string, string> {
+  return { Authorization: `MediaBrowser Token="${apiKey}"` };
+}
+
+/**
  * Client Jellyfin : lecture seule, timeout + retries bornés.
  * Une panne de Jellyfin ne doit jamais faire échouer le reste de l'application.
  */
@@ -46,7 +55,7 @@ export class JellyfinClient {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       try {
         const response = await fetch(url, {
-          headers: { Accept: "application/json", Authorization: `MediaBrowser Token="${this.apiKey}"` },
+          headers: { Accept: "application/json", ...jellyfinAuthHeaders(this.apiKey) },
           signal: AbortSignal.timeout(TIMEOUT_MS),
           redirect: "error",
           next: { revalidate: 300 },

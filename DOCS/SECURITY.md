@@ -10,7 +10,7 @@ Revue ciblée des sessions, autorisations, demandes, intégrations et nouveaux f
 | Ancien rôle admin dans le JWT | Maintien de droits révoqués | Résolution des rôles depuis PostgreSQL, overrides individuels et vérification dans chaque Server Action |
 | Mutation depuis une origine étrangère ou métadonnées forgées | Création de demandes à l’insu du compte | Comparaison d’origine pour POST JSON, protection Next des Server Actions, corps JSON borné à 16 Kio, métadonnées TMDB relues au serveur |
 | Créations concurrentes ou doublons de saisons | Dépassement des quotas et travail dupliqué | Verrou de ligne utilisateur partagé films/jeux, unicité en base par portée, détection du chevauchement de saisons, bail SQL du worker |
-| Mauvaise association Jellyfin ou exfiltration d’un secret via un relais | Divulgation d’historique ou de jeton | Association admin unique et vérifiée sur Jellyfin, purge de l’ancien historique, URL d’intégration imposée côté déploiement, redirections HTTP refusées pour les requêtes authentifiées |
+| Mauvaise association Jellyfin ou exfiltration d’un secret via un relais | Divulgation d’historique ou de jeton | Association unique résolue côté serveur sur l’identité Kyros (jamais de liste de comptes ni de clé exposée au navigateur), requêtes et lignes bornées au compte connecté, purge de l’ancien historique, URL d’intégration imposée côté déploiement, redirections HTTP refusées pour les requêtes authentifiées |
 
 ## Contrôles par frontière
 

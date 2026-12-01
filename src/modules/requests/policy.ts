@@ -11,7 +11,13 @@ export const policySchema = z.object({
 export type RequestPolicy = z.infer<typeof policySchema>;
 export const CLOSED_STATUSES = ["AVAILABLE", "REJECTED"] as const;
 export const activeWhere = { status: { notIn: [...CLOSED_STATUSES] } } satisfies Prisma.RequestWhereInput;
-export const isVip = (roles: string[], override = false): boolean => override || roles.some((role) => role.toLowerCase() === "vip");
+/**
+ * VIP : rôle Kyros `vip` ou `astria:vip` (les rôles Astria sont namespacés),
+ * ou override individuel `User.isVip` posé depuis l'administration.
+ */
+const VIP_ROLES = new Set(["vip", "astria:vip"]);
+export const isVip = (roles: string[], override = false): boolean =>
+  override || roles.some((role) => VIP_ROLES.has(role.toLowerCase()));
 
 export async function requestPolicy(): Promise<RequestPolicy> {
   const setting = await db.setting.findUnique({ where: { key: "requests.policy" } });

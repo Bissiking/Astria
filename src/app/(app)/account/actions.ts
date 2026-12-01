@@ -10,6 +10,7 @@ import { gameSchema } from "@/modules/requests/games";
 import { actionError } from "@/lib/action-error";
 import { badRequest } from "@/lib/api";
 import { syncWatchHistory } from "@/modules/jellyfin/watch";
+import { jellyfinUsers, linkJellyfinUser, matchJellyfinUsers } from "@/modules/jellyfin/link";
 import type { ActionState } from "@/components/action-form";
 
 const favoriteSchema = z.object({ mediaType: z.enum(["movie", "tv"]), externalId: z.coerce.number().int().positive().max(2_147_483_647), scopeKey: z.string().regex(/^(film|all|season:[1-9]\d{0,3})$/) });
@@ -70,5 +71,24 @@ export async function synchronizeWatch(): Promise<ActionState> {
     await syncWatchHistory(user.id);
     revalidatePath("/account");
     return { message: "Historique Jellyfin synchronisé." };
+  } catch (error) { return actionError(error); }
+}
+
+/**
+ * Relie le compte Jellyfin sans intervention d'un admin : l'association se fait
+ * sur l'identité Kyros, le nom Jellyfin n'est qu'un repli explicite.
+ */
+export async function linkJellyfin(_previous: ActionState, form: FormData): Promise<ActionState> {
+  const identity = await requireIdentity();
+  try {
+    const input = z.object({ jellyfinName: z.string().trim().max(120).default("") }).parse(Object.fromEntries(form));
+    const user = await db.user.findUniqueOrThrow({ where: { subject: identity.subject } });
+    if (!user.isActive) throw badRequest("Compte désactivé.");
+    const hits = matchJellyfinUsers(await jellyfinUsers(), user, input.jellyfinName);
+    if (hits.length > 1) throw badRequest("Plusieurs comptes Jellyfin correspondent ; saisissez le nom exact de votre compte.");
+    if (!hits.length) throw badRequest(input.jellyfinName ? "Aucun compte Jellyfin ne correspond à ce nom." : "Aucun compte Jellyfin ne correspond à votre profil Kyros ; saisissez votre nom de compte Jellyfin.");
+    await linkJellyfinUser(user.id, hits[0]);
+    revalidatePath("/account");
+    return { message: `Compte Jellyfin relié : ${hits[0].Name}. Lancez ensuite la synchronisation.` };
   } catch (error) { return actionError(error); }
 }

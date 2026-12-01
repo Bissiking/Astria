@@ -2,7 +2,7 @@
 
 import { signOut } from "next-auth/react";
 import Link from "next/link";
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown, LogOut, ShieldCheck, User } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -28,10 +28,13 @@ function initials(name?: string | null, email?: string | null) {
 
 export function UserMenu({
   user,
+  admin,
   labels,
 }: {
   user: SessionUser;
-  labels: { profile: string; signOut: string };
+  /** Droit d'ouvrir /admin : affiche l'entrée dans ce menu. */
+  admin: boolean;
+  labels: { profile: string; admin: string; signOut: string };
 }) {
   return (
     <DropdownMenu>
@@ -62,7 +65,21 @@ export function UserMenu({
           ) : null}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild><Link href="/account">{labels.profile}</Link></DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/account">
+            <User aria-hidden="true" className="size-4" />
+            {labels.profile}
+          </Link>
+        </DropdownMenuItem>
+        {admin ? (
+          <DropdownMenuItem asChild>
+            <Link href="/admin">
+              <ShieldCheck aria-hidden="true" className="size-4" />
+              {labels.admin}
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={(event) => {
             event.preventDefault();
