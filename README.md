@@ -69,7 +69,7 @@ Chaque passage tente au plus 5 promotions ; un bail PostgreSQL de 10 minutes emp
 | IGDB (Twitch) | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Catalogue de jeux, recherche multiplateforme, demandes de jeux à traiter manuellement |
 | Gotify | `GOTIFY_URL`, `GOTIFY_TOKEN` | Canal commun de l’équipe, événements configurables, journal d’envoi |
 | FileBrowser Quantum | `FILEBROWSER_URL`, `FILEBROWSER_API_KEY` | Préparation persistée : source et dossiers films/séries ; upload désactivé |
-| qBittorrent | `QBITTORRENT_URL`, `QBITTORRENT_USERNAME`, `QBITTORRENT_PASSWORD` | Test de connexion et état global en lecture seule (progression, vitesses, espace) |
+| qBittorrent | `QBITTORRENT_URL` et `QBITTORRENT_API_KEY` ou les identifiants `QBITTORRENT_USERNAME` et `QBITTORRENT_PASSWORD` | Test de connexion et état global en lecture seule (progression, vitesses, espace) |
 
 Les adresses et secrets sont configurés dans l’environnement. L’interface admin affiche les adresses et l’état de présence des secrets, jamais leurs valeurs. Les clés ne sont pas enregistrées dans les paramètres JSON.
 
@@ -77,7 +77,12 @@ Les sections **Musique** et **Jeux** sont réservées au développement : leur e
 
 Dans l’administration Sonarr/Radarr/Lidarr, choisir le profil qualité et le dossier racine. La recherche à l’envoi est **désactivée par défaut**. Si elle est activée, l’envoi explicite peut lancer les recherches et téléchargements gérés par le service. Les profils et chemins existants sont conservés lors de l’envoi d’un contenu déjà connu du service.
 
-qBittorrent est **supervisé en lecture seule** : l’administration affiche l’état de connexion, le nombre de torrents, la progression globale, les vitesses et l’espace libre, et permet de tester la connexion. L’authentification passe par un identifiant et un mot de passe conservés côté serveur (cookie de session) ; Astria n’ajoute, ne met pas en pause et ne supprime aucun torrent, conformément au §12 de la spécification.
+L’administration supervise qBittorrent **en lecture seule** et permet de tester la connexion. Configurez `QBITTORRENT_URL` et choisissez une méthode d’authentification côté serveur.
+
+- **Clé API (qBittorrent 5.2+)**. Générez une clé dans les préférences WebUI de qBittorrent, section « Clé API », puis renseignez `QBITTORRENT_API_KEY`. Astria envoie la clé dans l’en-tête `Authorization: Bearer`. Quand la variable est renseignée, un refus de la clé apparaît dans le test de connexion et le mode par session reste désactivé. [Documentation officielle](https://github.com/qbittorrent/qBittorrent/wiki/API-Key-Authentication-%28%E2%89%A5v5.2.0%29)
+- **Session WebUI**. Laissez `QBITTORRENT_API_KEY` vide et renseignez `QBITTORRENT_USERNAME` et `QBITTORRENT_PASSWORD`. Astria accepte les réponses de connexion HTTP 200 avec `Ok.` ou HTTP 204 avec un cookie de session valide (`SID` ou `QBT_SID_<port>`). Le cookie est conservé en mémoire côté serveur et la session est renouvelée à expiration. [Documentation WebAPI](https://github.com/qbittorrent/qBittorrent/wiki/WebUI-API-%28qBittorrent-5.0%29)
+
+Voir le [guide de mise à jour en production](DOCS/DEPLOIEMENT-0.2.1.md).
 
 Les étapes téléchargement/import/disponibilité ne sont pas synchronisées automatiquement dans cette version. L’administrateur peut clôturer une demande comme disponible. Les workflows déjà présents dans le schéma ne constituent pas un worker complet d’orchestration des releases. Les notifications Gotify partent lors d’une création ou d’une décision admin ; aucun jeton n’est nécessaire côté navigateur.
 

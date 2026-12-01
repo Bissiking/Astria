@@ -6,24 +6,31 @@ import { HttpError } from "@/lib/api";
  * Supervision qBittorrent en lecture seule (PROMPT §12) : test de connexion et
  * état global. Aucune action d'écriture (pause, suppression, ajout) : Radarr et
  * Sonarr restent le point central du téléchargement.
- *
- * qBittorrent n'accepte pas de clé API : la connexion passe par un formulaire
- * qui délivre un cookie `SID`, conservé le temps de sa validité.
  */
 
 const TIMEOUT = 8000;
 const SESSION_MS = 10 * 60_000;
 
-let session: { sid: string; expiresAt: number } | null = null;
+type Session = { cookie: string; expiresAt: number };
+type ReadPath = "api/v2/app/version" | "api/v2/transfer/info" | "api/v2/torrents/info";
+
+let session: Session | null = null;
+let pendingLogin: Promise<Session> | undefined;
 
 /** URL imposée par le déploiement : aucun relais HTTP vers une URL utilisateur. */
 function endpoint(path: string): URL {
   const e = env();
   if (!e.QBITTORRENT_URL) throw new HttpError(503, "NOT_CONFIGURED", "qBittorrent n’est pas configuré");
-  const url = new URL(`${e.QBITTORRENT_URL.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`);
-  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
-    throw new HttpError(503, "INVALID_CONFIG", "URL de service invalide");
+  let url: URL;
+  try {
+    url = new URL(e.QBITTORRENT_URL);
+  } catch {
+    throw new HttpError(503, "INVALID_CONFIG", "URL qBittorrent invalide");
   }
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+    throw new HttpError(503, "INVALID_CONFIG", "URL qBittorrent invalide");
+  }
+  url.pathname = `${url.pathname.replace(/\/+$/, "")}/${path}`;
   return url;
 }
 
@@ -35,46 +42,81 @@ async function send(url: URL, init: RequestInit): Promise<Response> {
   }
 }
 
-/** Extrait le cookie `SID` d'une réponse de connexion. */
-function sidOf(response: Response): string | null {
-  const cookies = (response.headers as Headers & { getSetCookie?: () => string[] }).getSetCookie?.()
-    ?? [response.headers.get("set-cookie") ?? ""];
+/** Conserve le nom renvoyé par qBittorrent, même si le port est masqué par un proxy. */
+function sessionOf(response: Response, url: URL): Session | null {
+  const cookies = response.headers.getSetCookie().flatMap((header) => header.split(/,(?=\s*[^\s=;,]+=)/));
+  const now = Date.now();
   for (const cookie of cookies) {
-    const match = /(?:^|;\s*)SID=([^;]+)/.exec(cookie);
-    if (match) return match[1];
+    const [pair, ...attributes] = cookie.split(";").map((part) => part.trim());
+    if (!/^(?:SID|QBT_SID_\d+)=[\w+/=-]+$/.test(pair)) continue;
+    const secure = attributes.some((attribute) => /^secure$/i.test(attribute));
+    if (secure && url.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) continue;
+
+    const maxAge = attributes.map((attribute) => /^max-age=(-?\d+)$/i.exec(attribute)?.[1]).find((value) => value !== undefined);
+    const expires = attributes.find((attribute) => /^expires=/i.test(attribute))?.slice("expires=".length);
+    const serverExpiry = maxAge !== undefined ? now + Number(maxAge) * 1000 : Date.parse(expires ?? "");
+    const expiresAt = Math.min(now + SESSION_MS, Number.isNaN(serverExpiry) ? Infinity : serverExpiry);
+    if (expiresAt > now) return { cookie: pair, expiresAt };
   }
   return null;
 }
 
-/** Connexion par formulaire (`username`/`password`) : qBittorrent répond « Ok. » */
-async function login(): Promise<string> {
+async function login(): Promise<Session> {
   const e = env();
   if (!e.QBITTORRENT_USERNAME) throw new HttpError(503, "NOT_CONFIGURED", "Identifiant qBittorrent manquant");
-  const response = await send(endpoint("api/v2/auth/login"), {
+  const url = endpoint("api/v2/auth/login");
+  const response = await send(url, {
     method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Referer: url.origin },
     body: new URLSearchParams({ username: e.QBITTORRENT_USERNAME, password: e.QBITTORRENT_PASSWORD }).toString(),
   });
-  const answer = await response.text().catch(() => "");
-  const sid = response.ok ? sidOf(response) : null;
-  if (!sid || !/^ok\.?$/i.test(answer.trim())) throw new HttpError(502, "UPSTREAM", "Connexion qBittorrent refusée");
-  session = { sid, expiresAt: Date.now() + SESSION_MS };
-  return sid;
+  const accepted = response.status === 204 || (response.status === 200 && /^ok\.?$/i.test((await response.text().catch(() => "")).trim()));
+  if (!accepted) {
+    if (response.ok || authRejected(response)) throw new HttpError(502, "UPSTREAM", "Connexion qBittorrent refusée. Vérifiez les identifiants WebUI.");
+    throw new HttpError(502, "UPSTREAM", `qBittorrent indisponible (HTTP ${response.status})`);
+  }
+  const authenticated = sessionOf(response, url);
+  if (!authenticated) throw new HttpError(502, "UPSTREAM", "qBittorrent n’a fourni aucun cookie de session valide");
+  session = authenticated;
+  return authenticated;
 }
 
-/** Requête authentifiée, avec reconnexion si le cookie a expiré. */
-async function get(path: string): Promise<Response> {
-  const current = session && session.expiresAt > Date.now() ? session.sid : await login();
-  let response = await send(endpoint(path), { headers: { Cookie: `SID=${current}` } });
-  if (response.status === 403) {
-    session = null;
-    response = await send(endpoint(path), { headers: { Cookie: `SID=${await login()}` } });
+function activeSession(): Promise<Session> {
+  if (session && session.expiresAt > Date.now()) return Promise.resolve(session);
+  pendingLogin ??= login().finally(() => { pendingLogin = undefined; });
+  return pendingLogin;
+}
+
+function authRejected(response: Response): boolean {
+  return response.status === 401 || response.status === 403;
+}
+
+async function readWithSession(url: URL, current: Session): Promise<Response> {
+  const response = await send(url, { headers: { Cookie: current.cookie, Referer: url.origin } });
+  if (session === current) {
+    if (authRejected(response)) session = null;
+    else if (response.ok) session = sessionOf(response, url) ?? current;
+  }
+  return response;
+}
+
+async function get(path: ReadPath): Promise<Response> {
+  const url = endpoint(path);
+  const { QBITTORRENT_API_KEY: apiKey } = env();
+  let response: Response;
+  if (apiKey) {
+    response = await send(url, { headers: { Authorization: `Bearer ${apiKey}` } });
+    if (authRejected(response)) throw new HttpError(502, "UPSTREAM", "Clé API qBittorrent refusée. Vérifiez QBITTORRENT_API_KEY.");
+  } else {
+    response = await readWithSession(url, await activeSession());
+    if (authRejected(response)) response = await readWithSession(url, await activeSession());
+    if (authRejected(response)) throw new HttpError(502, "UPSTREAM", "Session qBittorrent refusée après reconnexion");
   }
   if (!response.ok) throw new HttpError(502, "UPSTREAM", `qBittorrent indisponible (HTTP ${response.status})`);
   return response;
 }
 
-async function json<T>(path: string, schema: z.ZodType<T>): Promise<T> {
+async function json<T>(path: ReadPath, schema: z.ZodType<T>): Promise<T> {
   const response = await get(path);
   let payload: unknown;
   try {

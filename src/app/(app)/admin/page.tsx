@@ -148,6 +148,8 @@ const CONNECTION_LABELS: Record<string, string> = { connected: "Connecté", disc
 async function QbittorrentPanel({ health }: { health: string }) {
   const e = env();
   const configured = integrationConfigured("qbittorrent");
+  const authMethod = e.QBITTORRENT_API_KEY ? "Clé API configurée"
+    : e.QBITTORRENT_USERNAME ? "Identifiants WebUI configurés" : "Authentification à configurer";
   let status: QbittorrentStatus | null = null;
   let unreachable = false;
   if (configured) {
@@ -166,14 +168,10 @@ async function QbittorrentPanel({ health }: { health: string }) {
   ] : [];
   return <section id="qbittorrent" className="settings-section scroll-mt-32"><h2 className="font-display text-xl font-semibold">qBittorrent</h2>
     <p className="max-w-prose text-sm text-muted-foreground">Supervision en lecture seule : état, progression et vitesses agrégés. Astria n’ajoute, ne met pas en pause et ne supprime aucun torrent ; Radarr et Sonarr restent le point central du téléchargement.</p>
-    <div className="grid gap-4 sm:grid-cols-2">
-      <label className="form-label">Adresse du client<input className="form-input" value={e.QBITTORRENT_URL} readOnly placeholder="QBITTORRENT_URL" /></label>
-      <label className="form-label">Identifiant<input className="form-input" value={e.QBITTORRENT_USERNAME} readOnly placeholder="QBITTORRENT_USERNAME" /></label>
-    </div>
-    <p className="text-xs text-muted-foreground">Mot de passe : {e.QBITTORRENT_PASSWORD ? "Configuré côté serveur" : "Manquant"} · Dernier test : {health === "UP" ? "Connexion vérifiée" : health === "DOWN" ? "Échec de connexion" : "Non testé"}</p>
+    <p className="text-xs text-muted-foreground">{authMethod} · Dernier test {health === "UP" ? "réussi" : health === "DOWN" ? "en échec" : "non effectué"}</p>
     <ActionForm action={checkIntegration} submitLabel="Tester la connexion"><input type="hidden" name="kind" value="QBITTORRENT" /></ActionForm>
-    {!configured ? <p className="text-sm text-pending">Renseignez QBITTORRENT_URL et QBITTORRENT_USERNAME sur le serveur pour afficher l’état du client.</p>
-      : unreachable ? <p className="text-sm text-pending">Client injoignable ou identifiants refusés. Vérifiez l’adresse et les identifiants sur le serveur.</p>
+    {!configured ? <p className="text-sm text-pending">Renseignez QBITTORRENT_URL et QBITTORRENT_API_KEY, ou QBITTORRENT_URL avec les identifiants WebUI, sur le serveur.</p>
+      : unreachable ? <p className="text-sm text-pending">État indisponible. Lancez le test de connexion pour afficher le diagnostic.</p>
       : status ? <>
         <div className="mt-4 h-2 max-w-md overflow-hidden rounded-full bg-secondary" role="progressbar" aria-valuenow={Math.round(status.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Progression globale">
           <div className="h-full rounded-full bg-beam" style={{ width: `${Math.round(status.progress * 100)}%` }} />
