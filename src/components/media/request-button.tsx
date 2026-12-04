@@ -27,17 +27,21 @@ export function RequestButton({
   label,
   disabledLabel,
   seasons,
+  canRequestAll = true,
 }: {
   payload: RequestPayload;
   label: string;
   disabledLabel: string;
   seasons?: { seasonNumber: number; name: string }[];
+  canRequestAll?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [allSeasons, setAllSeasons] = useState(false);
-  const [season, setSeason] = useState(seasons?.[0]?.seasonNumber ?? 0);
+  const [allSelected, setAllSeasons] = useState(false);
+  const [selectedSeason, setSeason] = useState(seasons?.[0]?.seasonNumber ?? 0);
+  const allSeasons = allSelected && canRequestAll;
+  const season = seasons?.some((s) => s.seasonNumber === selectedSeason) ? selectedSeason : seasons?.[0]?.seasonNumber ?? 0;
   const scopeKey = payload.mediaType === "movie" ? "film" : allSeasons ? "all" : `season:${season}`;
 
   function submit() {
@@ -80,10 +84,10 @@ export function RequestButton({
   return (
     <div className="flex w-full max-w-md flex-col gap-3">
       {payload.mediaType === "tv" ? <>
-        <label className="flex items-center justify-between gap-4 text-sm">
+        {canRequestAll ? <label className="flex items-center justify-between gap-4 text-sm">
           Demander toutes les saisons
           <Switch checked={allSeasons} onCheckedChange={setAllSeasons} aria-label="Demander toutes les saisons" />
-        </label>
+        </label> : null}
         {allSeasons ? <p className="text-xs text-pending">Priorité basse, y compris pour les VIP. Les saisons déjà demandées sont exclues.</p> : <label className="space-y-1 text-sm">
           <span>Saison à demander</span>
           <select className="form-input" value={season} onChange={(event) => setSeason(Number(event.target.value))}>

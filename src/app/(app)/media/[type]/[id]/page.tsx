@@ -19,6 +19,7 @@ import { RequestButton, RequestedBadge } from "@/components/media/request-button
 import { availabilityLabel } from "@/components/media/media-card";
 import { RequestStatusBadge } from "@/components/requests/status-badge";
 import { cn } from "@/lib/utils";
+import { seriesRequestOptions } from "@/modules/requests/series-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -55,8 +56,8 @@ export default async function MediaPage({ params }: { params: Promise<Params> })
   const availability = availabilityMap.get(availabilityKey(type, tmdbId)) ?? "unknown";
 
   const session = await auth();
-  const existingRequest = session?.user?.id
-    ? await db.request.findFirst({
+  const existingRequests = session?.user?.id
+    ? await db.request.findMany({
         where: {
             mediaType: toDbMediaType(type),
             tmdbId,
@@ -64,13 +65,15 @@ export default async function MediaPage({ params }: { params: Promise<Params> })
         },
         orderBy: { createdAt: "desc" },
       })
-    : null;
+    : [];
+  const existingRequest = existingRequests[0] ?? null;
 
   const genres = await genreNames(details.genreIds, type);
   const poster = posterUrl(details.posterPath, "w500");
   const backdrop = backdropUrl(details.backdropPath, "w1280");
   const isTv = type === "tv";
   const tv = isTv ? (details as TvDetails) : null;
+  const seriesOptions = seriesRequestOptions(tv?.seasons ?? [], existingRequests);
 
   return (
     <div className="pb-20">
@@ -182,18 +185,19 @@ export default async function MediaPage({ params }: { params: Promise<Params> })
             ) : null}
 
             <div className="flex flex-wrap items-center gap-4">
-              {existingRequest && !isTv ? (
+              {existingRequest && (!isTv || !seriesOptions.remaining.length) ? (
                 <div className="flex flex-col gap-2">
                   <RequestedBadge label={t.status.requested} />
                   <Link href="/requests" className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
                     {t.nav.requests} · {t.status[statusKey(existingRequest.status)]}
                   </Link>
                 </div>
-              ) : session ? (
+              ) : session && (!isTv || seriesOptions.remaining.length > 0) ? (
                 <RequestButton
                   label={t.media.request}
                   disabledLabel="Retrouvez le suivi dans Mes demandes."
-                  seasons={tv?.seasons}
+                  seasons={isTv ? seriesOptions.remaining : undefined}
+                  canRequestAll={seriesOptions.canRequestAll}
                   payload={{
                     mediaType: type,
                     tmdbId,
@@ -206,7 +210,7 @@ export default async function MediaPage({ params }: { params: Promise<Params> })
                 />
               ) : null}
 
-              {existingRequest ? (
+              {existingRequest && !isTv ? (
                 <RequestStatusBadge status={existingRequest.status} />
               ) : null}
             </div>
@@ -264,6 +268,7 @@ export default async function MediaPage({ params }: { params: Promise<Params> })
                   className="rounded-xl border border-border/70 bg-card/60 p-3 text-sm"
                 >
                   <p className="font-medium">{season.name}</p>
+                  {(() => { const request = existingRequests.find((r) => r.status !== "REJECTED" && (r.requestedSeasons.includes(season.seasonNumber) || (r.scopeKey === "all" && !r.requestedSeasons.length))); return request ? <RequestStatusBadge status={request.status} /> : null; })()}
                   <p className="text-xs text-muted-foreground">
                     {season.episodeCount} épisode{season.episodeCount > 1 ? "s" : ""}
                     {season.airDate ? ` · ${season.airDate.slice(0, 4)}` : ""}

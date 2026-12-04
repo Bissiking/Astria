@@ -53,7 +53,7 @@ export async function saveUser(_prev: ActionState, form: FormData): Promise<Acti
       if (remote.Id.replace(/-/g, "").toLowerCase() !== jellyfinUserId) throw badRequest("Compte Jellyfin introuvable");
     }
     await db.$transaction(async (tx) => {
-      const updated = await tx.user.update({ where: { id: input.id }, data: { isActive: input.isActive === "true", isVip: input.isVip === "true", requestLimit: limit, jellyfinUserId, ...(jellyfinUserId !== target.jellyfinUserId ? { watchSyncedAt: null } : {}) } });
+      const updated = await tx.user.update({ where: { id: input.id }, data: { isActive: input.isActive === "true", isVip: isVip(target.roles) ? target.isVip : input.isVip === "true", requestLimit: limit, jellyfinUserId, ...(jellyfinUserId !== target.jellyfinUserId ? { watchSyncedAt: null } : {}) } });
       if (jellyfinUserId !== target.jellyfinUserId) await tx.watchedItem.deleteMany({ where: { userId: input.id } });
       // Approbation automatique : les trois clés suivent la case, ensemble.
       for (const permissionKey of AUTO_APPROVE_KEYS) {

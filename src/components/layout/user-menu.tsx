@@ -18,6 +18,7 @@ export type SessionUser = {
   email?: string | null;
   image?: string | null;
   roles?: string[];
+  isVip?: boolean;
 };
 
 function initials(name?: string | null, email?: string | null) {
@@ -45,14 +46,14 @@ export function UserMenu({
             {initials(user.name, user.email)}
           </AvatarFallback>
         </Avatar>
-        <span className="hidden max-w-28 truncate text-sm font-medium text-muted-foreground md:block">
+        <span className={`hidden max-w-28 truncate text-sm font-medium md:block ${user.isVip ? "text-amber-700 dark:text-[#D4AF37]" : "text-muted-foreground"}`}>
           {user.name ?? user.email}
         </span>
         <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuLabel className="flex flex-col gap-0.5">
-          <span className="truncate text-sm font-semibold text-foreground">
+          <span className={`truncate text-sm font-semibold ${user.isVip ? "text-amber-700 dark:text-[#D4AF37]" : "text-foreground"}`}>
             {user.name ?? user.email}
           </span>
           {user.email ? (

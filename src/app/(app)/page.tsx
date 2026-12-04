@@ -13,6 +13,7 @@ import { getDictionary } from "@/lib/i18n";
 import { Hero } from "@/components/home/hero";
 import { Carousel } from "@/components/home/carousel";
 import { MediaCard } from "@/components/media/media-card";
+import { InfiniteMovies } from "@/components/home/infinite-movies";
 import { AlertCircle } from "lucide-react";
 
 export const metadata = {
@@ -93,6 +94,7 @@ export default async function HomePage() {
           </Carousel>
         ))}
       </div>
+      {movies ? <InfiniteMovies initial={movies} initialAvailability={Object.fromEntries(availability)} /> : null}
     </div>
   );
 }

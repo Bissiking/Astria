@@ -170,6 +170,7 @@ model Request {
   requestedSeasons Int[] @default([])
   /// film, all, ou season:N ; une demande distincte par saison.
   scopeKey String @default("all")
+  attemptNumber Int @default(0)
   /// 100 = normale ; 10 = toutes les saisons (non prioritaire).
   priority Int @default(100)
 
@@ -194,7 +195,7 @@ model Request {
   releaseDecisions  ReleaseDecision[]
   workflowTasks     WorkflowTask[]
 
-  @@unique([mediaType, tmdbId, userId, scopeKey])
+  @@unique([mediaType, tmdbId, userId, scopeKey, attemptNumber], map: "Request_scope_attempt_key")
   @@index([priority, createdAt])
   @@index([status])
   @@index([userId, createdAt])
