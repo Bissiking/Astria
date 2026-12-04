@@ -10,6 +10,7 @@ import { audit } from "@/modules/audit";
 import { activeRequestCount, isVip, requestPolicy } from "./policy";
 import type { Request } from "@/generated/prisma/client";
 import { notifyRequest } from "@/modules/notifications/gotify";
+import { seriesRequestOptions } from "./series-scope";
 
 export const createRequestSchema = z.object({
   mediaType: z.enum(["movie", "tv", "album"]),
@@ -82,14 +83,16 @@ export async function createRequest(identity: Identity, input: CreateRequestInpu
         if (!active?.isActive) throw new HttpError(403, "INACTIVE", "Compte désactivé");
         if (!unlimited && await activeRequestCount(user.id, tx) >= (active.requestLimit ?? (isVip(active.roles, active.isVip) ? policy.vipActiveLimit : policy.activeLimit))) throw new HttpError(429, "QUOTA", "Quota de demandes en cours atteint. Ajoutez ce contenu à vos favoris.");
         const existing = await tx.request.findMany({ where: { userId: user.id, mediaType: toDbMediaType(input.mediaType), tmdbId: input.tmdbId } });
-        if (existing.some((r) => r.scopeKey === scopeKey)) throw conflict("Cette demande existe déjà");
-        const remaining = wanted.filter((n) => !existing.some((r) => !r.requestedSeasons.length || r.requestedSeasons.includes(n)));
-        if (input.mediaType === "tv" && !remaining.length) throw conflict("Ces saisons ont déjà été demandées");
+        if (input.mediaType !== "tv" && existing.some((r) => r.scopeKey === scopeKey)) throw conflict("Cette demande existe déjà");
+        const options = seriesRequestOptions(seasons, existing);
+        const remaining = wanted.filter((n) => options.remaining.some((s) => s.seasonNumber === n));
+        if (input.mediaType === "tv" && (!remaining.length || (input.allSeasons && !options.canRequestAll))) throw conflict("Ces saisons ont déjà été demandées");
+        const attemptNumber = input.mediaType === "tv" ? Math.max(-1, ...existing.filter((r) => r.scopeKey === scopeKey).map((r) => r.attemptNumber)) + 1 : 0;
         const status = autoApprove ? "APPROVED" : "PENDING";
         return tx.request.create({ data: {
           userId: user.id, mediaType: toDbMediaType(input.mediaType), tmdbId: input.tmdbId,
           title, originalTitle, year, posterPath, backdropPath,
-          scopeKey, priority, requestedSeasons: remaining, status,
+          scopeKey, attemptNumber, priority, requestedSeasons: remaining, status,
           decision: autoApprove ? "AUTO_APPROVED" : null,
           decisionReason: autoApprove ? `Auto-approbation (${autoApproveKey})` : null,
           decidedAt: autoApprove ? new Date() : null,

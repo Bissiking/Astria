@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { errorResponse, handle, requireApiIdentity } from "@/lib/api";
+import { availabilityKey, resolveAvailability } from "@/modules/media";
 import { popularMovies, popularTv, upcomingMovies, onTheAirTv, nowPlayingMovies } from "@/modules/tmdb";
 
 const querySchema = z.object({
@@ -28,6 +29,7 @@ export async function GET(request: NextRequest) {
               ? await popularTv(page)
               : await popularMovies(page);
 
-    return NextResponse.json(result);
+    const availability = await resolveAvailability(result.items.map((item) => availabilityKey(item.mediaType, item.tmdbId)));
+    return NextResponse.json({ ...result, totalPages: Math.min(result.totalPages, 500), availability: Object.fromEntries(availability) });
   });
 }

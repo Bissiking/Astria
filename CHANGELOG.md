@@ -1,3 +1,10 @@
+## 0.3.0
+
+- Demandes de séries : saisons couvertes exclues, demandes globales en cours protégées, nouvelle tentative après refus avec historique conservé.
+- VIP : statut effectif dans l'administration et nom doré, rôle Kyros et override manuel conservés.
+- Catalogue films : défilement progressif, cache Next.js existant, mutualisation des appels, limite locale de 5 appels/s et arrêt sur HTTP 429. Aucun Redis ajouté.
+- Migration Prisma : `20261204210000_series_request_attempts`.
+
 # Changelog
 
 ## 0.2.1 — 1er décembre 2026

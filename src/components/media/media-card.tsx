@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Star } from "lucide-react";
 import type { MediaSummary } from "@/modules/tmdb";
 import type { Availability } from "@/modules/media";
-import { jellyfinConfigured } from "@/modules/jellyfin/client";
 import { cn } from "@/lib/utils";
 
 const BEAM: Record<Availability, string> = {
@@ -15,7 +14,7 @@ const BEAM: Record<Availability, string> = {
 export function availabilityLabel(availability: Availability): string {
   if (availability === "available") return "Disponible dans la bibliothèque";
   if (availability === "missing") return "Pas encore dans la bibliothèque";
-  return jellyfinConfigured() ? "État non vérifié" : "Jellyfin non configuré";
+  return "État non vérifié";
 }
 
 export function MediaCard({

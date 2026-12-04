@@ -54,7 +54,7 @@ export function MobileNav({
         />
 
         <div className="mt-auto space-y-3 border-t border-border/60 pt-4">
-          <p className="truncate px-1 text-sm font-medium">{user.name ?? user.email}</p>
+          <p className={`truncate px-1 text-sm font-medium ${user.isVip ? "text-amber-700 dark:text-[#D4AF37]" : ""}`}>{user.name ?? user.email}</p>
           {admin ? (
             <Button
               variant="ghost"

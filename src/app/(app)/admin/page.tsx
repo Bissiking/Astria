@@ -3,7 +3,7 @@ import { requireIdentity } from "@/modules/auth/session";
 import { can, autoApproveFrom, combinePermissions } from "@/modules/permissions";
 import { redirect } from "next/navigation";
 import { env } from "@/lib/env";
-import { requestPolicy, activeWhere } from "@/modules/requests/policy";
+import { requestPolicy, activeWhere, isVip } from "@/modules/requests/policy";
 import { arrOptions, arrSettingsSchema, type ArrKind } from "@/modules/integrations/config";
 import { integrationConfigured } from "@/lib/env";
 import { qbittorrentStatus, type QbittorrentStatus } from "@/modules/qbittorrent/client";
@@ -30,8 +30,8 @@ export default async function AdminPage() {
           },
         })
       : [],
-    requestsAllowed ? db.request.findMany({ where: activeWhere, orderBy: [{ priority: "desc" }, { createdAt: "asc" }], take: 100, include: { user: { select: { name: true } } } }) : [],
-    requestsAllowed ? db.gameRequest.findMany({ where: activeWhere, orderBy: [{ priority: "desc" }, { createdAt: "asc" }], take: 100, include: { user: { select: { name: true } } } }) : [],
+    requestsAllowed ? db.request.findMany({ where: activeWhere, orderBy: [{ priority: "desc" }, { createdAt: "asc" }], take: 100, include: { user: { select: { name: true, roles: true, isVip: true } } } }) : [],
+    requestsAllowed ? db.gameRequest.findMany({ where: activeWhere, orderBy: [{ priority: "desc" }, { createdAt: "asc" }], take: 100, include: { user: { select: { name: true, roles: true, isVip: true } } } }) : [],
     settings ? db.integration.findMany() : [],
     settings ? db.setting.findUnique({ where: { key: "notifications.gotify" } }) : null,
     usersAllowed ? db.rolePermission.findMany({ select: { role: true, permissionKey: true } }) : [],
@@ -59,17 +59,17 @@ export default async function AdminPage() {
     {requestsAllowed && <section id="queue" className="settings-section scroll-mt-32"><h2 className="font-display text-xl font-semibold">File de demandes</h2>
       <p className="text-sm text-muted-foreground">VIP, normales, puis séries complètes. À priorité égale, les plus anciennes passent en premier. Jusqu’à 100 demandes par catégorie affichées.</p>
       {!queue.length ? <p className="text-sm text-muted-foreground">Aucune demande en cours.</p> : <ul className="divide-y divide-border">{queue.map((r) => <li key={r.id} className="space-y-3 py-5">
-        <div className="flex flex-wrap justify-between gap-3"><div className="min-w-0"><p className="break-words font-medium">{r.title}</p><p className="text-xs text-muted-foreground">{r.scope} · {r.user.name || "Compte"} · {date(r.createdAt)} · {r.priority === 10 ? "Basse" : r.priority >= 200 ? "VIP" : "Normale"}</p></div><RequestStatusBadge status={r.status} /></div>
+        <div className="flex flex-wrap justify-between gap-3"><div className="min-w-0"><p className="break-words font-medium">{r.title}</p><p className="text-xs text-muted-foreground">{r.scope} · <span className={isVip(r.user.roles, r.user.isVip) ? "font-semibold text-amber-700 dark:text-[#D4AF37]" : undefined}>{r.user.name || "Compte"}</span> · {date(r.createdAt)} · {r.priority === 10 ? "Basse" : r.priority >= 200 ? "VIP" : "Normale"}</p></div><RequestStatusBadge status={r.status} /></div>
         <ActionForm action={decideRequest} submitLabel="Appliquer la décision"><input name="id" value={r.id} type="hidden" /><input name="kind" value={r.kind} type="hidden" /><div className="grid gap-3 sm:grid-cols-2"><label className="form-label">Décision<select name="status" className="form-input">{r.status === "PENDING" && <option value="APPROVED">Approuver</option>}<option value="AVAILABLE">Marquer disponible / terminer</option><option value="REJECTED">Refuser</option></select></label><label className="form-label">Motif (obligatoire pour refuser)<input name="reason" className="form-input" maxLength={500} /></label></div></ActionForm>
         {r.kind === "media" && ["APPROVED", "ERROR"].includes(r.status) && <ActionForm action={sendToArr} submitLabel="Envoyer vers Sonarr / Radarr / Lidarr"><input type="hidden" name="id" value={r.id} /></ActionForm>}
       </li>)}</ul>}
     </section>}
     {usersAllowed && <section id="users" className="settings-section scroll-mt-32"><h2 className="font-display text-xl font-semibold">Gestion des utilisateurs</h2>
       <p className="text-sm text-muted-foreground">200 comptes les plus récents. Les rôles d’administration restent gérés par Kyros. Vérifiez l’identité du propriétaire avant de relier un compte Jellyfin.</p>
-      <ul className="divide-y divide-border">{users.map((user) => <li key={user.id} className="py-5"><details><summary className="cursor-pointer break-words py-2 font-medium">{user.name || user.nickname || "Compte"} <span className="text-sm font-normal text-muted-foreground">{user.email} · {user.isActive ? "Actif" : "Désactivé"}{user.isVip ? " · VIP" : ""}</span></summary><ActionForm action={saveUser} className="mt-4 space-y-4">
+      <ul className="divide-y divide-border">{users.map((user) => <li key={user.id} className="py-5"><details><summary className="cursor-pointer break-words py-2 font-medium"><span className={isVip(user.roles, user.isVip) ? "text-amber-700 dark:text-[#D4AF37]" : undefined}>{user.name || user.nickname || "Compte"}</span> <span className="text-sm font-normal text-muted-foreground">{user.email} · {user.isActive ? "Actif" : "Désactivé"}{isVip(user.roles, user.isVip) ? " · VIP" : ""}</span></summary><ActionForm action={saveUser} className="mt-4 space-y-4">
         <input type="hidden" name="id" value={user.id} /><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <label className="form-label">Accès<select className="form-input" name="isActive" defaultValue={String(user.isActive)}><option value="true">Actif</option><option value="false">Désactivé</option></select></label>
-          <label className="form-label">Priorité<select className="form-input" name="isVip" defaultValue={String(user.isVip)}><option value="false">Standard (ou rôle VIP Kyros)</option><option value="true">VIP</option></select></label>
+          <label className="form-label">Priorité{isVip(user.roles) ? <><input type="hidden" name="isVip" value={String(user.isVip)} /><select className="form-input" value="true" disabled><option value="true">VIP (rôle Kyros)</option></select></> : <select className="form-input" name="isVip" defaultValue={String(user.isVip)}><option value="false">Standard</option><option value="true">VIP</option></select>}</label>
           <label className="form-label">Quota individuel<input className="form-input" name="requestLimit" type="number" min={1} max={100} defaultValue={user.requestLimit ?? ""} placeholder="Quota du groupe" /></label>
           <label className="form-label"><span>Identifiant Jellyfin <span className="text-muted-foreground">(repli de l’association automatique)</span></span><input className="form-input" name="jellyfinUserId" defaultValue={user.jellyfinUserId ?? ""} maxLength={36} placeholder="UUID du compte vérifié" /></label>
         </div>

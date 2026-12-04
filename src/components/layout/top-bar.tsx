@@ -1,4 +1,6 @@
 import { auth } from "@/modules/auth";
+import { db } from "@/lib/db";
+import { isVip } from "@/modules/requests/policy";
 import { can } from "@/modules/permissions";
 import { getDictionary } from "@/lib/i18n";
 import { Logo } from "@/components/layout/logo";
@@ -17,12 +19,15 @@ export async function TopBar() {
   const session = await auth();
   if (!session?.user?.sub) return null;
 
-  const identity = { subject: session.user.sub, roles: session.user.roles };
+  const profile = await db.user.findUnique({ where: { subject: session.user.sub }, select: { roles: true, isVip: true } });
+  const roles = profile?.roles ?? [];
+  const identity = { subject: session.user.sub, roles };
   const user = {
     name: session.user.name ?? null,
     email: session.user.email ?? null,
     image: session.user.image ?? null,
-    roles: session.user.roles,
+    roles,
+    isVip: isVip(roles, profile?.isVip ?? false),
   };
 
   const links: NavLink[] = [

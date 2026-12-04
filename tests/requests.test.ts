@@ -27,7 +27,7 @@ before(async () => {
   try {
     await connection.query(`CREATE SCHEMA "${testSchema}"`);
     await connection.query(`SET search_path TO "${testSchema}"`);
-    for (const migration of ["20261005145513_init", "20261128150000_astria_requests_account"]) {
+    for (const migration of ["20261005145513_init", "20261128150000_astria_requests_account", "20261129120000_music_album", "20261204210000_series_request_attempts"]) {
       await connection.query(await readFile(`prisma/migrations/${migration}/migration.sql`, "utf8"));
     }
   } finally { connection.release(); }
@@ -231,4 +231,21 @@ test("les mutations JSON rejettent les origines étrangères et les corps trop v
   const { assertSameOrigin, readJson } = await import("../src/lib/security");
   assert.throws(() => assertSameOrigin(new Request("http://localhost/api/requests", { headers: { origin: "https://evil.invalid" } })), { status: 403 });
   await assert.rejects(readJson(new Request("http://localhost/api/requests", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ large: "a".repeat(20000) }) })), { status: 413 });
+});
+
+test("une saison refusée peut être redemandée sans effacer l'historique", async () => {
+  const owner = await user();
+  const first = await series(owner.identity, 1, 999110);
+  await db.request.update({ where: { id: first.id }, data: { status: "REJECTED" } });
+  const second = await series(owner.identity, 1, 999110);
+  assert.notEqual(first.id, second.id);
+  assert.equal(second.attemptNumber, 1);
+  await assert.rejects(series(owner.identity, 1, 999110), { status: 409 });
+});
+test("une demande globale active masque uniquement les saisons couvertes et la demande globale", async () => {
+  const { seriesRequestOptions } = await import("../src/modules/requests/series-scope");
+  const seasons = [1, 2, 3].map(seasonNumber => ({ seasonNumber }));
+  const existing = [{ status: "PENDING", scopeKey: "all", requestedSeasons: [1, 2] }];
+  assert.deepEqual(seriesRequestOptions(seasons, existing), { remaining: [{ seasonNumber: 3 }], canRequestAll: false });
+  assert.equal(seriesRequestOptions(seasons, [{ ...existing[0], status: "AVAILABLE" }]).canRequestAll, true);
 });
