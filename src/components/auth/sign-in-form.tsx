@@ -15,7 +15,7 @@ export function SignInForm({ configured }: { configured: boolean }) {
 
   return (
     <div className="flex w-full max-w-sm flex-col items-center gap-6 text-center">
-      <LogoMark className="size-14" />
+      <LogoMark className="h-14" />
       <div className="space-y-2">
         <h1 className="font-display text-3xl font-bold tracking-tight">{t.auth.signInTitle}</h1>
         <p className="text-sm leading-relaxed text-muted-foreground">{t.auth.signInLead}</p>

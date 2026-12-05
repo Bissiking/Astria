@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { SearchX } from "lucide-react";
 import { TmdbError, searchMedia } from "@/modules/tmdb";
-import { availabilityKey, resolveAvailability } from "@/modules/media";
+import { availabilityKey, scopeForSubject } from "@/modules/media";
+import { mediaStates } from "@/modules/media/catalog";
+import { requireSession } from "@/modules/auth/session";
 import { getDictionary } from "@/lib/i18n";
 import { MediaCard } from "@/components/media/media-card";
 import { Button } from "@/components/ui/button";
@@ -16,7 +18,7 @@ export default async function SearchPage({
   searchParams: Promise<{ q?: string; page?: string }>;
 }) {
   const t = getDictionary();
-  const { q = "", page = "1" } = await searchParams;
+  const [{ q = "", page = "1" }, session] = await Promise.all([searchParams, requireSession()]);
   const query = q.trim();
   const currentPage = Math.min(Math.max(Number(page) || 1, 1), 500);
 
@@ -37,8 +39,7 @@ export default async function SearchPage({
   }
 
   const items = result?.items ?? [];
-  const keys = [...new Set(items.map((item) => availabilityKey(item.mediaType, item.tmdbId)))];
-  const availability = await resolveAvailability(keys);
+  const states = await mediaStates(items, session.user.id, await scopeForSubject(session.user.sub));
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 pb-20 pt-8 sm:px-6 lg:px-8">
@@ -70,8 +71,10 @@ export default async function SearchPage({
                 key={`${item.mediaType}-${item.tmdbId}`}
                 item={item}
                 availability={
-                  availability.get(availabilityKey(item.mediaType, item.tmdbId)) ?? "unknown"
+                  states[availabilityKey(item.mediaType, item.tmdbId)]?.availability ?? "unknown"
                 }
+                requested={states[availabilityKey(item.mediaType, item.tmdbId)]?.requested}
+                movieProgress={states[availabilityKey(item.mediaType, item.tmdbId)]?.movieProgress}
                 priority={index < 7}
                 className="w-full"
               />

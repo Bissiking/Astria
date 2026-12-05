@@ -1,5 +1,4 @@
 import { db } from "@/lib/db";
-import { activeWhere, isVip } from "@/modules/requests/policy";
 import type { KyrosUser } from "@/modules/auth/kyros";
 
 /**
@@ -55,14 +54,6 @@ export async function provisionKyrosUser(input: KyrosUser) {
             }),
           ]
         : []),
-    ]);
-  }
-
-  if (existing && isVip(existing.roles, existing.isVip) !== isVip(user.roles, user.isVip)) {
-    const priority = isVip(user.roles, user.isVip) ? 200 : 100;
-    await db.$transaction([
-      db.request.updateMany({ where: { userId: user.id, ...activeWhere, NOT: { scopeKey: "all", mediaType: "SERIES" } }, data: { priority } }),
-      db.gameRequest.updateMany({ where: { userId: user.id, ...activeWhere }, data: { priority } }),
     ]);
   }
 

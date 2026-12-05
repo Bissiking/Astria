@@ -34,7 +34,7 @@ export async function GET(request: Request) {
 
     const requests = await db.request.findMany({
       where: mine ? { userId: user?.id ?? "__missing_user__" } : undefined,
-      orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
+      orderBy: [{ priority: "desc" }, { createdAt: "asc" }, { id: "asc" }],
       take: 100,
       select: { id: true, title: true, mediaType: true, tmdbId: true, status: true, requestedSeasons: true, scopeKey: true, priority: true, createdAt: true, rejectionReason: true },
     });

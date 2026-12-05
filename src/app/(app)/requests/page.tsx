@@ -8,6 +8,8 @@ import { requireSession } from "@/modules/auth/session";
 import { getDictionary } from "@/lib/i18n";
 import { RequestStatusBadge } from "@/components/requests/status-badge";
 import { Button } from "@/components/ui/button";
+import { scopeForSubject } from "@/modules/media";
+import { movieProgressById } from "@/modules/media/movie-progress";
 
 export const metadata = {
   title: "Mes demandes",
@@ -29,6 +31,10 @@ export default async function RequestsPage() {
     take: 100,
   });
   const gameRequests = await db.gameRequest.findMany({ where: { userId: session.user.id }, orderBy: { createdAt: "desc" }, take: 100 });
+  const movieProgress = await movieProgressById(
+    mediaRequests.filter((request) => request.mediaType === "MOVIE").map((request) => request.tmdbId),
+    await scopeForSubject(session.user.sub),
+  );
   // Sections Jeux et Musique coupées en production : leurs demandes restent
   // visibles dans le suivi, mais rendues sans lien mort.
   const gamesHref = isSectionEnabled("games") ? "/games" : null;
@@ -40,8 +46,8 @@ export default async function RequestsPage() {
     const scope = r.mediaType === "SERIES"
       ? r.scopeKey === "all" ? "Toutes les saisons" : `Saison ${r.requestedSeasons.join(", ")}`
       : isAlbum ? "Album" : "Film";
-    return { ...r, href, scope, isAlbum };
-  }), ...gameRequests.map((r) => ({ ...r, href: gamesHref, posterPath: null, year: null, scope: `Jeu · ${r.platformName}`, isAlbum: false }))].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    return { ...r, href, scope, isAlbum, movieProgress: r.mediaType === "MOVIE" ? movieProgress.get(r.tmdbId) : undefined };
+  }), ...gameRequests.map((r) => ({ ...r, href: gamesHref, posterPath: null, year: null, scope: `Jeu · ${r.platformName}`, isAlbum: false, movieProgress: undefined }))].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 pb-20 pt-8 sm:px-6 lg:px-8">
@@ -93,7 +99,7 @@ export default async function RequestsPage() {
                   {request.rejectionReason && <p className="mt-1 text-xs text-failure">{request.rejectionReason}</p>}
                 </div>
 
-                <RequestStatusBadge status={request.status} />
+                <RequestStatusBadge status={request.status} movieProgress={request.movieProgress} />
               </>
             );
             return (

@@ -19,6 +19,14 @@ const VIP_ROLES = new Set(["vip", "astria:vip"]);
 export const isVip = (roles: string[], override = false): boolean =>
   override || roles.some((role) => VIP_ROLES.has(role.toLowerCase()));
 
+export function requestPriority(user: { roles: string[]; isVip: boolean }, fullSeries = false): number {
+  return fullSeries ? 10 : isVip(user.roles, user.isVip) ? 200 : 100;
+}
+
+export function compareQueue(a: { priority: number; createdAt: Date; id: string }, b: typeof a): number {
+  return b.priority - a.priority || a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id);
+}
+
 export async function requestPolicy(): Promise<RequestPolicy> {
   const setting = await db.setting.findUnique({ where: { key: "requests.policy" } });
   const parsed = policySchema.safeParse(setting?.value ?? {});

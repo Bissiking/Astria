@@ -58,7 +58,7 @@ export function SearchInput({ className, placeholder, basePath = "/search" }: { 
         onChange={(event) => setValue(event.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="h-10 rounded-full border-border/80 bg-secondary/70 pl-9 pr-14 placeholder:text-muted-foreground/80 focus-visible:border-primary/50 focus-visible:bg-secondary"
+        className="h-10 rounded-lg border-border bg-secondary pl-9 pr-12 placeholder:text-muted-foreground focus-visible:border-primary/50"
       />
       <kbd
         aria-hidden="true"

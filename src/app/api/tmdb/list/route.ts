@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { errorResponse, handle, requireApiIdentity } from "@/lib/api";
-import { availabilityKey, resolveAvailability } from "@/modules/media";
+import { availabilityKey, resolveAvailability, scopeForSubject } from "@/modules/media";
 import { popularMovies, popularTv, upcomingMovies, onTheAirTv, nowPlayingMovies } from "@/modules/tmdb";
 
 const querySchema = z.object({
@@ -12,7 +12,7 @@ const querySchema = z.object({
 
 export async function GET(request: NextRequest) {
   return handle(async () => {
-    await requireApiIdentity();
+    const identity = await requireApiIdentity();
     const parsed = querySchema.safeParse(Object.fromEntries(request.nextUrl.searchParams));
     if (!parsed.success) return errorResponse(parsed.error);
 
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
               ? await popularTv(page)
               : await popularMovies(page);
 
-    const availability = await resolveAvailability(result.items.map((item) => availabilityKey(item.mediaType, item.tmdbId)));
+    const availability = await resolveAvailability(result.items.map((item) => availabilityKey(item.mediaType, item.tmdbId)), await scopeForSubject(identity.subject));
     return NextResponse.json({ ...result, totalPages: Math.min(result.totalPages, 500), availability: Object.fromEntries(availability) });
   });
 }

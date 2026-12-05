@@ -1,18 +1,14 @@
 export default function Loading() {
   return (
-    <div className="mx-auto max-w-[1600px] animate-pulse px-4 pb-20 pt-4 sm:px-6 lg:px-8">
-      <div className="mb-12 h-[52vh] min-h-[320px] rounded-2xl bg-card/70" />
-      <div className="space-y-10">
-        {[0, 1, 2].map((row) => (
-          <div key={row} className="space-y-3">
-            <div className="h-5 w-48 rounded-md bg-card/70" />
-            <div className="flex gap-4">
-              {[0, 1, 2, 3, 4].map((card) => (
-                <div key={card} className="aspect-[2/3] w-40 shrink-0 rounded-xl bg-card/70" />
-              ))}
-            </div>
-          </div>
-        ))}
+    <div className="portal-shell pb-16 pt-8" role="status">
+      <span className="sr-only">Chargement…</span>
+      <div className="motion-safe:animate-pulse" aria-hidden="true">
+        <div className="mb-7 h-48 rounded-xl border border-border bg-card sm:h-72" />
+        <div className="portal-grid">
+          {[0, 1, 2, 3, 4, 5].map((card) => (
+            <div key={card} className="aspect-[2/3] rounded-lg border border-border bg-card" />
+          ))}
+        </div>
       </div>
     </div>
   );

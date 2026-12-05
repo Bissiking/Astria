@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 const BEAM: Record<Availability, string> = {
   available: "bg-available",
+  partial: "bg-available/60",
   missing: "bg-beam",
   unknown: "bg-muted-foreground/40",
 };

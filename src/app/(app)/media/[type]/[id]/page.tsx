@@ -1,310 +1,165 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Clock, Star } from "lucide-react";
-import { auth } from "@/modules/auth";
-import {
-  TmdbError,
-  backdropUrl,
-  genreNames,
-  mediaDetails,
-  posterUrl,
-  type TvDetails,
-} from "@/modules/tmdb";
-import { availabilityKey, resolveAvailability } from "@/modules/media";
+import { ArrowLeft, Bell, Check, ChevronDown, ChevronRight, UserRound } from "lucide-react";
 import { db } from "@/lib/db";
+import { catalogPath } from "@/lib/catalog";
 import { toDbMediaType } from "@/lib/media-type";
-import { getDictionary, translate } from "@/lib/i18n";
-import { RequestButton, RequestedBadge } from "@/components/media/request-button";
-import { availabilityLabel } from "@/components/media/media-card";
+import { requireSession } from "@/modules/auth/session";
+import { can } from "@/modules/permissions";
+import { TmdbError, backdropUrl, mediaDetails, posterUrl, profileUrl, type TvDetails } from "@/modules/tmdb";
+import { availabilityKey, libraryState, scopeForSubject } from "@/modules/media";
+import { movieProgressById } from "@/modules/media/movie-progress";
+import { titleAvailability } from "@/modules/media/library-state";
+import { RequestButton } from "@/components/media/request-button";
 import { RequestStatusBadge } from "@/components/requests/status-badge";
-import { cn } from "@/lib/utils";
-import { seriesRequestOptions } from "@/modules/requests/series-scope";
-
-export const dynamic = "force-dynamic";
+import { FavoriteButton } from "@/components/requests/favorite-button";
+import { SeriesSeasons } from "@/components/media/series-seasons";
+import { AvailabilityPanel } from "@/components/media/availability-panel";
+import { buttonVariants } from "@/components/ui/button";
+import type { RequestStatus } from "@/generated/prisma/client";
 
 type Params = { type: string; id: string };
+type Search = { saison?: string; retour?: string };
 
 export async function generateMetadata({ params }: { params: Promise<Params> }) {
   const { type, id } = await params;
   if (type !== "movie" && type !== "tv") return { title: "Contenu" };
-  try {
-    const details = await mediaDetails(type, Number(id));
-    return { title: details.title };
-  } catch {
-    return { title: "Contenu" };
-  }
+  try { return { title: (await mediaDetails(type, Number(id))).title }; }
+  catch { return { title: "Contenu" }; }
 }
 
-export default async function MediaPage({ params }: { params: Promise<Params> }) {
-  const { type, id } = await params;
+function catalogReturn(value: string | undefined, path: string) {
+  if (typeof value !== "string" || value.length > 1000 || !(value === path || value.startsWith(`${path}?`))) return;
+  return value;
+}
+
+export default async function MediaPage({ params, searchParams }: { params: Promise<Params>; searchParams: Promise<Search> }) {
+  const [{ type, id }, query, session] = await Promise.all([params, searchParams, requireSession()]);
   if (type !== "movie" && type !== "tv") notFound();
-
-  const t = getDictionary();
   const tmdbId = Number(id);
-  if (!Number.isInteger(tmdbId) || tmdbId <= 0) notFound();
+  if (!Number.isInteger(tmdbId) || tmdbId <= 0 || tmdbId > 2_147_483_647) notFound();
 
-  let details;
-  try {
-    details = await mediaDetails(type, tmdbId);
-  } catch (error) {
-    if (error instanceof TmdbError && error.status === 404) notFound();
-    throw error;
-  }
+  const identity = { subject: session.user.sub, roles: session.user.roles ?? [] };
+  const path = catalogPath[type];
+  const returnTo = catalogReturn(query.retour, path);
+  const scope = await scopeForSubject(session.user.sub);
+  const [details, library, requests, favorites, admin, requestAllowed] = await Promise.all([
+    mediaDetails(type, tmdbId).catch((error: unknown) => {
+      if (error instanceof TmdbError && error.status === 404) notFound();
+      throw error;
+    }),
+    libraryState(type, tmdbId, scope),
+    db.request.findMany({
+      where: { mediaType: toDbMediaType(type), tmdbId, ...(type === "movie" ? { userId: session.user.id } : {}) },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: { status: true, scopeKey: true, requestedSeasons: true },
+    }),
+    db.favorite.findMany({ where: { userId: session.user.id, mediaType: type, externalId: tmdbId }, select: { scopeKey: true } }),
+    can(identity, "admin"), can(identity, type === "tv" ? "request.series" : "request.movie"),
+  ]);
+  const tv = type === "tv" ? details as TvDetails : null;
+  if (tv) library.expected = Object.fromEntries(tv.seasons.map((season) => [season.seasonNumber, season.episodeCount]));
+  const availability = titleAvailability(library, type === "tv");
+  const progress = type === "movie" && availability !== "available"
+    ? (await movieProgressById([tmdbId], scope, new Map([[availabilityKey("movie", tmdbId), availability]]))).get(tmdbId)
+    : undefined;
+  const latest = requests[0];
+  const saved = favorites.map((favorite) => favorite.scopeKey);
+  const poster = posterUrl(details.posterPath);
+  const backdrop = backdropUrl(details.backdropPath);
+  const meta = [
+    details.year,
+    tv ? `${tv.numberOfSeasons} saison${tv.numberOfSeasons === 1 ? "" : "s"}` : details.runtime ? `${Math.floor(details.runtime / 60)} h ${String(details.runtime % 60).padStart(2, "0")}` : null,
+    details.genres.slice(0, 3).map((genre) => genre.name).join(", "),
+  ].filter(Boolean).join(" · ");
 
-  const availabilityMap = await resolveAvailability([availabilityKey(type, tmdbId)]);
-  const availability = availabilityMap.get(availabilityKey(type, tmdbId)) ?? "unknown";
-
-  const session = await auth();
-  const existingRequests = session?.user?.id
-    ? await db.request.findMany({
-        where: {
-            mediaType: toDbMediaType(type),
-            tmdbId,
-            userId: session.user.id,
-        },
-        orderBy: { createdAt: "desc" },
-      })
-    : [];
-  const existingRequest = existingRequests[0] ?? null;
-
-  const genres = await genreNames(details.genreIds, type);
-  const poster = posterUrl(details.posterPath, "w500");
-  const backdrop = backdropUrl(details.backdropPath, "w1280");
-  const isTv = type === "tv";
-  const tv = isTv ? (details as TvDetails) : null;
-  const seriesOptions = seriesRequestOptions(tv?.seasons ?? [], existingRequests);
-
-  return (
-    <div className="pb-20">
-      <div className="relative h-60 overflow-hidden sm:h-72 lg:h-80">
-        {backdrop ? (
-          <Image src={backdrop} alt="" fill priority sizes="100vw" className="object-cover object-top" />
-        ) : (
-          <div aria-hidden="true" className="absolute inset-0 bg-card" />
-        )}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(to_top,var(--background)_2%,rgb(11_10_18/0.75)_55%,rgb(11_10_18/0.35)_100%)]"
-        />
-        <span
-          aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 h-px bg-[linear-gradient(90deg,transparent,rgb(139_92_246/0.7),transparent)]"
-        />
-      </div>
-
-      <div className="relative z-10 mx-auto -mt-16 max-w-[1600px] px-4 sm:px-6 lg:px-8">
-        <div className="grid gap-6 sm:grid-cols-[13rem_minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
-          <div className="relative mx-auto aspect-[2/3] w-40 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-2xl shadow-black/40 sm:mx-0 sm:w-full">
-            {poster ? (
-              <Image
-                src={poster}
-                alt={`Affiche de ${details.title}`}
-                fill
-                sizes="(max-width: 640px) 160px, 240px"
-                priority
-                className="object-cover"
-              />
-            ) : null}
-            <span
-              aria-hidden="true"
-              className={cn(
-                "absolute inset-x-0 bottom-0 h-1",
-                availability === "available" ? "bg-available" : availability === "missing" ? "bg-beam" : "bg-muted-foreground/40",
-              )}
-            />
-          </div>
-
-          <div className="min-w-0 space-y-5 pt-0 sm:pt-20">
-            <div className="space-y-2">
-              <h1 className="break-words font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
-                {details.title}
-              </h1>
-              {details.originalTitle && details.originalTitle !== details.title ? (
-                <p className="text-sm text-muted-foreground">{details.originalTitle}</p>
-              ) : null}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-2.5 py-1">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "size-1.5 rounded-full",
-                    availability === "available" ? "bg-available" : availability === "missing" ? "bg-beam" : "bg-muted-foreground/40",
-                  )}
-                />
-                {availabilityLabel(availability)}
-              </span>
-              {details.year ? <span>{details.year}</span> : null}
-              {details.certification ? (
-                <span className="rounded border border-border/70 px-1.5 py-0.5 text-xs">
-                  {details.certification}
-                </span>
-              ) : null}
-              {details.runtime ? (
-                <span className="inline-flex items-center gap-1">
-                  <Clock aria-hidden="true" className="size-3.5" />
-                  {translate(t.media.runtime, { minutes: details.runtime })}
-                </span>
-              ) : null}
-              {tv ? (
-                <span>
-                  {translate(t.media.seasons, { count: tv.numberOfSeasons })}
-                  {" · "}
-                  {translate(t.media.episodes, { count: tv.numberOfEpisodes })}
-                </span>
-              ) : null}
-              {details.voteAverage > 0 ? (
-                <span className="inline-flex items-center gap-1">
-                  <Star aria-hidden="true" className="size-3.5 fill-pending text-pending" />
-                  {details.voteAverage.toFixed(1)}
-                  <span className="text-muted-foreground/70">({details.voteCount})</span>
-                </span>
-              ) : null}
-              {details.status ? <span>{details.status}</span> : null}
-            </div>
-
-            {genres.length > 0 ? (
-              <ul className="flex flex-wrap gap-2">
-                {genres.map((genre) => (
-                  <li
-                    key={genre}
-                    className="rounded-full border border-border/70 bg-card px-2.5 py-1 text-xs text-muted-foreground"
-                  >
-                    {genre}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-
-            {details.overview ? (
-              <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                {details.overview}
-              </p>
-            ) : null}
-
-            <div className="flex flex-wrap items-center gap-4">
-              {existingRequest && (!isTv || !seriesOptions.remaining.length) ? (
-                <div className="flex flex-col gap-2">
-                  <RequestedBadge label={t.status.requested} />
-                  <Link href="/requests" className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-                    {t.nav.requests} · {t.status[statusKey(existingRequest.status)]}
-                  </Link>
-                </div>
-              ) : session && (!isTv || seriesOptions.remaining.length > 0) ? (
-                <RequestButton
-                  label={t.media.request}
-                  disabledLabel="Retrouvez le suivi dans Mes demandes."
-                  seasons={isTv ? seriesOptions.remaining : undefined}
-                  canRequestAll={seriesOptions.canRequestAll}
-                  payload={{
-                    mediaType: type,
-                    tmdbId,
-                    title: details.title,
-                    originalTitle: details.originalTitle,
-                    year: details.year,
-                    posterPath: details.posterPath,
-                    backdropPath: details.backdropPath,
-                  }}
-                />
-              ) : null}
-
-              {existingRequest && !isTv ? (
-                <RequestStatusBadge status={existingRequest.status} />
-              ) : null}
-            </div>
+  return <div className="portal-shell pb-14 pt-5">
+    <Link href={returnTo ?? path} className="portal-link mb-4 inline-flex items-center gap-2 rounded" prefetch={false}>
+      <ArrowLeft size={15} aria-hidden />{type === "movie" ? "Films" : "Séries"}
+    </Link>
+    <section className="portal-hero relative isolate overflow-hidden rounded-xl border border-border bg-card">
+      {backdrop && <Image src={backdrop} alt="" fill priority sizes="100vw" className="object-cover object-center" />}
+      <div aria-hidden className="portal-detail-shade absolute inset-0" />
+      <div className="relative grid items-center gap-4 px-4 py-6 sm:grid-cols-[minmax(110px,164px)_1fr] sm:gap-7 sm:px-7 sm:py-9">
+        {poster && <div className="relative aspect-[2/3] w-24 overflow-hidden rounded-lg border border-white/15 sm:w-full">
+          <Image src={poster} alt="" fill sizes="(max-width: 639px) 96px, 164px" priority className="object-cover" />
+        </div>}
+        <div className={poster ? "min-w-0" : "min-w-0 sm:col-span-2"}>
+          {meta && <p className="mb-2 text-sm font-medium">{meta}</p>}
+          <h1 className="portal-title break-words">{details.title}</h1>
+          {details.overview && <div className="portal-synopsis mt-4 max-w-[56ch] text-sm leading-relaxed">
+            <p className={details.overview.length > 200 ? "portal-synopsis-preview line-clamp-3" : undefined}>{details.overview}</p>
+            {details.overview.length > 200 && <details className="group mt-1.5">
+              <summary className="portal-link cursor-pointer text-xs">
+                <span className="group-open:hidden">Lire le synopsis</span>
+                <span className="hidden group-open:inline">Réduire le synopsis</span>
+              </summary>
+              <p className="mt-2">{details.overview}</p>
+            </details>}
+          </div>}
+          <div className="mt-4 flex flex-wrap items-start gap-2.5">
+            {tv ? <Link href="#saisons" className={buttonVariants({ size: "lg", className: "portal-hero-button" })}><ChevronDown size={16} aria-hidden /> Voir les saisons</Link> :
+              availability === "available" ? <span className="flex min-h-11 items-center gap-2 rounded-lg border border-available/35 bg-available/10 px-3 text-sm font-semibold text-available">
+                <Check size={16} aria-hidden />{library.forced.length ? "Disponibilité forcée" : "Sur Jellyfin"}
+              </span> : latest ? <RequestStatusBadge status={latest.status} movieProgress={progress} className="min-h-11 px-3 text-sm" /> :
+                requestAllowed && <RequestButton mediaType={type} tmdbId={tmdbId} />}
+            <FavoriteButton mediaType={type} externalId={tmdbId} scopeKey={tv ? "all" : "film"} saved={saved.includes(tv ? "all" : "film")} />
           </div>
         </div>
-
-        {details.crew.length > 0 ? (
-          <section className="mt-10 space-y-3">
-            <h2 className="font-display text-lg font-semibold">Équipe</h2>
-            <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-              {details.crew.map((member) => (
-                <li key={`${member.id}-${member.job}`}>
-                  <span className="font-medium">{member.name}</span>{" "}
-                  <span className="text-muted-foreground">— {member.job}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
-        {details.cast.length > 0 ? (
-          <section className="mt-10 space-y-3">
-            <h2 className="font-display text-lg font-semibold">Casting</h2>
-            <ul className="scrollbar-none flex gap-4 overflow-x-auto pb-2">
-              {details.cast.map((member) => (
-                <li key={member.id} className="w-24 shrink-0 text-center">
-                  <div className="relative mx-auto aspect-[2/3] w-20 overflow-hidden rounded-full border border-border/70 bg-card sm:w-24">
-                    {member.profilePath ? (
-                      <Image
-                        src={`https://image.tmdb.org/t/p/w185${member.profilePath}`}
-                        alt=""
-                        fill
-                        sizes="96px"
-                        className="object-cover"
-                      />
-                    ) : null}
-                  </div>
-                  <p className="mt-2 line-clamp-2 text-xs font-medium">{member.name}</p>
-                  {member.character ? (
-                    <p className="line-clamp-1 text-[11px] text-muted-foreground">{member.character}</p>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
-        {tv && tv.seasons.length > 0 ? (
-          <section className="mt-10 space-y-3">
-            <h2 className="font-display text-lg font-semibold">Saisons</h2>
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              {tv.seasons.map((season) => (
-                <li
-                  key={season.id}
-                  className="rounded-xl border border-border/70 bg-card/60 p-3 text-sm"
-                >
-                  <p className="font-medium">{season.name}</p>
-                  {(() => { const request = existingRequests.find((r) => r.status !== "REJECTED" && (r.requestedSeasons.includes(season.seasonNumber) || (r.scopeKey === "all" && !r.requestedSeasons.length))); return request ? <RequestStatusBadge status={request.status} /> : null; })()}
-                  <p className="text-xs text-muted-foreground">
-                    {season.episodeCount} épisode{season.episodeCount > 1 ? "s" : ""}
-                    {season.airDate ? ` · ${season.airDate.slice(0, 4)}` : ""}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
-        {tv?.nextEpisode ? (
-          <p className="mt-6 text-sm text-muted-foreground">
-            {translate(t.media.nextEpisode, { date: tv.nextEpisode.airDate ?? "—" })}
-          </p>
-        ) : null}
       </div>
+    </section>
+    <div className="portal-columns mt-6">
+      <div className="min-w-0 space-y-6">
+        {tv ? <SeriesSeasons details={tv} library={library} requests={requests} canRequest={requestAllowed}
+          selected={Number(query.saison)} returnTo={returnTo} favorites={saved} /> :
+          latest && <MovieTracking status={latest.status} available={availability === "available"} />}
+        {details.crew.length + details.cast.length > 0 && <section className="border-t border-border pt-4">
+          <h2 className="portal-section-title">Équipe</h2>
+          {details.crew.length > 0 && <ul className="mt-4 flex flex-wrap gap-x-8 gap-y-3 text-sm">
+            {details.crew.map((member) => (
+              <li key={`${member.id}-${member.job}`}>
+                <strong>{member.name}</strong>
+                <p className="mt-1 text-xs text-muted-foreground">{member.job === "Director" ? "Réalisation" : member.job === "Screenplay" ? "Scénario" : "Création"}</p>
+              </li>
+            ))}
+          </ul>}
+          {details.cast.length > 0 && <div className="mt-5">
+            <h3 id="cast-title" className="mb-3 text-sm font-semibold">Distribution</h3>
+            <ul aria-labelledby="cast-title" className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] sm:gap-x-4">
+              {details.cast.map((member) => {
+                const portrait = profileUrl(member.profilePath);
+                return (
+                  <li key={member.id} className="min-w-0">
+                    <div className="relative grid aspect-[2/3] place-items-center overflow-hidden rounded-lg border border-border bg-card">
+                      {portrait ? <Image src={portrait} alt="" fill sizes="128px" className="object-cover object-top" /> :
+                        <UserRound className="size-8 text-muted-foreground/60" aria-hidden />}
+                    </div>
+                    <p className="mt-2 text-sm leading-tight font-semibold">{member.name}</p>
+                    {member.character && <p className="mt-1 text-xs text-muted-foreground">{member.character}</p>}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>}
+        </section>}
+      </div>
+      <AvailabilityPanel availability={availability} movieProgress={progress} library={library} type={type} tmdbId={tmdbId} admin={admin} seasons={tv?.seasons} />
     </div>
-  );
+  </div>;
 }
 
-function statusKey(status: string): "pendingApproval" | "approved" | "refused" | "available" | "error" {
-  switch (status) {
-    case "APPROVED":
-    case "SEARCHING":
-    case "RELEASE_SELECTED":
-    case "DOWNLOADING":
-    case "IMPORTING":
-      return "approved";
-    case "REJECTED":
-      return "refused";
-    case "AVAILABLE":
-    case "PARTIALLY_AVAILABLE":
-      return "available";
-    case "ERROR":
-      return "error";
-    default:
-      return "pendingApproval";
-  }
+function MovieTracking({ status, available }: { status: RequestStatus; available: boolean }) {
+  const decided = !["PENDING", "REJECTED"].includes(status);
+  return <section className="border-t border-border pt-4">
+    <h2 className="portal-section-title">Suivi de la demande</h2>
+    <ol className="my-4 flex max-w-xl flex-wrap items-center gap-3 text-xs font-semibold sm:text-sm">
+      <li className="inline-flex items-center gap-2"><Check size={16} aria-hidden className="text-accent-foreground" /> Envoyée</li>
+      <li aria-hidden className="h-px flex-1 bg-border" />
+      <li className="inline-flex items-center gap-2"><Bell size={16} aria-hidden className={decided ? "text-pending" : "text-muted-foreground"} />{decided ? "Approuvée" : status === "REJECTED" ? "Refusée" : "En attente"}</li>
+      <li aria-hidden className="h-px flex-1 bg-border" />
+      <li className="inline-flex items-center gap-2"><Check size={16} aria-hidden className={available ? "text-available" : "text-muted-foreground"} />{available ? "Disponible" : "Ajout à Jellyfin en attente"}</li>
+    </ol>
+    <Link href="/requests" className="portal-link inline-flex items-center gap-1">Voir dans Mes demandes <ChevronRight size={14} aria-hidden /></Link>
+  </section>;
 }

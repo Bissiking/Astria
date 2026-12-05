@@ -54,14 +54,13 @@ const schema = z.object({
   FILEBROWSER_URL: z.string().optional().default(""),
   FILEBROWSER_API_KEY: z.string().optional().default(""),
   QUEUE_CRON_SECRET: z.string().optional().default(""),
+  AION_NODE_TOKEN: z.string().optional().default(""),
+  AION_URL: z.string().optional().default(""),
+  AION_NODE_ID: z.string().regex(/^(?:[1-9]\d*)?$/).optional().default(""),
+  AION_STATUS_API_KEY: z.string().optional().default(""),
 
   GOTIFY_URL: z.string().optional().default("https://notify.mhemery.fr"),
   GOTIFY_TOKEN: z.string().optional().default(""),
-
-  QBITTORRENT_URL: z.string().optional().default(""),
-  QBITTORRENT_API_KEY: z.string().trim().optional().default(""),
-  QBITTORRENT_USERNAME: z.string().optional().default(""),
-  QBITTORRENT_PASSWORD: z.string().optional().default(""),
 
   REDIS_URL: z.string().optional().default("redis://localhost:6379"),
 });
@@ -78,7 +77,7 @@ export function env(): Env {
 }
 
 /** Intégrations dont la configuration est jugée complète. */
-export function integrationConfigured(kind: "tmdb" | "jellyfin" | "radarr" | "sonarr" | "lidarr" | "gotify" | "qbittorrent") {
+export function integrationConfigured(kind: "tmdb" | "jellyfin" | "radarr" | "sonarr" | "lidarr" | "gotify") {
   const e = env();
   switch (kind) {
     case "tmdb":
@@ -93,8 +92,6 @@ export function integrationConfigured(kind: "tmdb" | "jellyfin" | "radarr" | "so
       return e.LIDARR_URL.length > 0 && e.LIDARR_API_KEY.length > 0;
     case "gotify":
       return e.GOTIFY_TOKEN.length > 0;
-    case "qbittorrent":
-      return Boolean(e.QBITTORRENT_URL && (e.QBITTORRENT_API_KEY || e.QBITTORRENT_USERNAME));
   }
 }
 

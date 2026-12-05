@@ -12,8 +12,7 @@ process.on("SIGTERM", stop);
 async function main(): Promise<void> {
   while (!stopped) {
     try {
-      const result = await processFavoriteQueue();
-      console.info("[queue]", JSON.stringify(result));
+      console.info("[queue]", JSON.stringify(await processFavoriteQueue()));
     } catch (error) {
       console.error("[queue]", error instanceof Error ? error.name : "UnknownError");
     }

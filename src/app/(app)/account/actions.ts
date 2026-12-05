@@ -23,10 +23,27 @@ export async function saveFavorite(_previous: ActionState, form: FormData): Prom
     if (input.mediaType === "movie" && input.scopeKey !== "film") throw badRequest("Choix de saison invalide");
     if (input.mediaType === "tv" && input.scopeKey !== "all" && !(details as TvDetails).seasons.some((s) => input.scopeKey === `season:${s.seasonNumber}`)) throw badRequest("Saison introuvable");
     const user = await db.user.findUniqueOrThrow({ where: { subject: identity.subject } });
+    if (form.get("operation") === "remove") {
+      await db.favorite.deleteMany({ where: { userId: user.id, ...input } });
+      revalidatePath("/account");
+      revalidatePath(`/media/${input.mediaType}/${input.externalId}`);
+      return { message: "Favori retiré." };
+    }
     if (await db.favorite.count({ where: { userId: user.id } }) >= 500) throw badRequest("Limite de 500 favoris atteinte");
     await db.favorite.upsert({ where: { userId_mediaType_externalId_scopeKey: { userId: user.id, ...input } }, create: { userId: user.id, ...input, title: details.title }, update: { title: details.title } });
     revalidatePath("/account");
+    revalidatePath(`/media/${input.mediaType}/${input.externalId}`);
     return { message: "Ajouté aux favoris. Gérez la file automatique dans Mon compte." };
+  } catch (error) { return actionError(error); }
+}
+
+export async function saveChristmasMode(_previous: ActionState, form: FormData): Promise<ActionState> {
+  const identity = await requireIdentity();
+  try {
+    const enabled = z.enum(["true", "false"]).parse(form.get("enabled")) === "true";
+    await db.user.update({ where: { subject: identity.subject }, data: { christmasMode: enabled } });
+    revalidatePath("/", "layout");
+    return { message: enabled ? "Mode Noël activé." : "Thème standard activé." };
   } catch (error) { return actionError(error); }
 }
 

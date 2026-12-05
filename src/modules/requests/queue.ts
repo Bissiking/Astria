@@ -22,15 +22,22 @@ export async function processFavoriteQueue(): Promise<{ promoted: number; deferr
   let deferred = 0;
   try {
     const policy = await requestPolicy();
-    const pending = await db.favorite.findMany({ where: { autoRequest: true, user: { isActive: true } }, include: { user: true }, orderBy: { createdAt: "asc" }, take: 1000 });
-    pending.sort((a, b) => {
-      const priority = (f: typeof a) => f.scopeKey === "all" && f.mediaType === "tv" ? 10 : isVip(f.user.roles, f.user.isVip) ? 200 : 100;
-      return priority(b) - priority(a) || a.createdAt.getTime() - b.createdAt.getTime();
+    const ranked = await db.$queryRaw<{ id: string }[]>`
+      SELECT f.id FROM "Favorite" f JOIN "User" u ON u.id = f."userId"
+      WHERE f."autoRequest" AND u."isActive"
+      ORDER BY astria_priority(u, f."scopeKey" = 'all' AND f."mediaType" = 'tv') DESC,
+        f."createdAt" ASC, f.id ASC
+      LIMIT 1000`;
+    const favorites = await db.favorite.findMany({
+      where: { id: { in: ranked.map(({ id }) => id) }, autoRequest: true, user: { isActive: true } }, include: { user: true },
     });
+    const byId = new Map(favorites.map((favorite) => [favorite.id, favorite]));
     const visited = new Set<string>();
     let attempts = 0;
-    for (const favorite of pending) {
+    for (const { id } of ranked) {
       if (attempts >= 5) break;
+      const favorite = byId.get(id);
+      if (!favorite) continue;
       const [mediaLoad, gameLoad] = await Promise.all([db.request.count({ where: activeWhere }), db.gameRequest.count({ where: activeWhere })]);
       if (mediaLoad + gameLoad >= policy.maxQueueLoad) { deferred++; break; }
       if (visited.has(favorite.userId)) continue;

@@ -8,6 +8,7 @@ import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
+import type { LibraryItem } from "../src/modules/jellyfin/client";
 
 // Comptes Jellyfin simulés : aucune requête vers le serveur réel, aucun
 // profil réel lié, schéma de base éphémère.
@@ -18,6 +19,7 @@ let syncWatchHistory: typeof import("../src/modules/jellyfin/watch").syncWatchHi
 const seen = { authorization: "", embyToken: "", users: 0, items: 0, itemsUserId: "" };
 const testSchema = `astria_test_${randomUUID().replace(/-/g, "")}`;
 const setupPool = new Pool({ connectionString: process.env.DATABASE_URL });
+let catalogFailure = false;
 
 const remoteUsers = [
   { Id: "2b6e2614d529425e8681855ebdb1c6ba", Name: "jellyfin" },
@@ -37,6 +39,14 @@ before(async () => {
       return;
     }
     if (url.pathname === "/Items") {
+      if (url.searchParams.get("IncludeItemTypes")?.includes("Season")) {
+        const start = Number(url.searchParams.get("StartIndex"));
+        const item = start === 0 ? { Id: "film", Name: "Film", Type: "Movie", ProviderIds: { Tmdb: "99" } } : { Id: "series", Name: "Série", Type: "Series", ProviderIds: { Tmdb: "100" } };
+        response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({
+          StartIndex: start, TotalRecordCount: 2, Items: catalogFailure && start ? [] : [item],
+        }));
+        return;
+      }
       seen.items += 1;
       seen.itemsUserId = url.searchParams.get("UserId") ?? "";
       response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({
@@ -51,6 +61,9 @@ before(async () => {
   const { port } = server.address() as AddressInfo;
   process.env.JELLYFIN_URL = `http://127.0.0.1:${port}`;
   process.env.JELLYFIN_API_KEY = "fixture-key";
+  process.env.RADARR_URL = "";
+  process.env.RADARR_API_KEY = "";
+  process.env.AION_NODE_TOKEN = "test-aion-jellyfin-node-token-123456";
 
   // Chaque exécution utilise un schéma éphémère : ni données ni réglages réels modifiés.
   const connection = await setupPool.connect();
@@ -66,6 +79,87 @@ before(async () => {
   ({ db } = await import("../src/lib/db"));
   link = await import("../src/modules/jellyfin/link");
   ({ syncWatchHistory } = await import("../src/modules/jellyfin/watch"));
+});
+
+test("Aion publie un index paginé et conserve l'instantané valide après un échec", async () => {
+  const { POST } = await import("../src/app/api/aion/jobs/[slug]/start/route");
+  const { syncJellyfinLibrary } = await import("../src/modules/jellyfin/sync");
+  const { jellyfin } = await import("../src/modules/jellyfin/client");
+  const { availabilityOf } = await import("../src/modules/media");
+  await syncJellyfinLibrary({ readExpected: async () => ({ 1: 1 }) });
+  assert.deepEqual((await jellyfin().libraryItems()).map((item) => item.Id), ["film", "series"]);
+  const before = await db.jellyfinSnapshot.findUniqueOrThrow({ where: { scope: "global" } });
+  catalogFailure = true;
+  try {
+    const url = "http://astria.test/api/aion/jobs/jellyfin-index/start";
+    const params = { params: Promise.resolve({ slug: "jellyfin-index" }) };
+    const response = await POST(new Request(url, { method: "POST", headers: { Authorization: `Bearer ${process.env.AION_NODE_TOKEN}` } }), params);
+    assert.equal(response.status, 500);
+    const { execution_id, status, code, logs } = await response.json();
+    assert.equal(status, "failed");
+    assert.equal(code, "JELLYFIN_INCOMPLETE");
+    assert.equal(logs.at(-1).level, "error");
+    assert.equal((await db.workflowTask.findUniqueOrThrow({ where: { id: execution_id } })).status, "FAILED");
+    assert.deepEqual(await db.jellyfinSnapshot.findUniqueOrThrow({ where: { scope: "global" } }), before);
+    assert.equal(await availabilityOf("movie", 99), "available");
+  } finally { catalogFailure = false; }
+});
+
+test("les épisodes observés, le forçage et les périmètres liés restent indépendants", async () => {
+  const { syncJellyfinLibrary } = await import("../src/modules/jellyfin/sync");
+  const { availabilityOf, libraryState } = await import("../src/modules/media");
+  const { seasonAvailability } = await import("../src/modules/media/library-state");
+  const user = await db.user.create({ data: { subject: `test-${randomUUID()}`, jellyfinUserId: "linked" } });
+  const request = await db.request.create({ data: {
+    userId: user.id, tmdbId: 111, mediaType: "SERIES", title: "Test", scopeKey: "season:1", requestedSeasons: [1], status: "SEARCHING",
+    items: { create: { seasonNumber: 1, episodeCount: 3, status: "SEARCHING" } },
+  } });
+  const titles: LibraryItem[] = [
+    { Id: "s", Name: "Série", Type: "Series", ProviderIds: { Tmdb: "111" } },
+    { Id: "s1", Name: "Saison", Type: "Season", SeriesId: "s", IndexNumber: 1 },
+    { Id: "e1", Name: "Épisodes 1 et 2", Type: "Episode", SeasonId: "s1", IndexNumber: 1, IndexNumberEnd: 2 },
+    { Id: "e2", Name: "Autre version", Type: "Episode", SeriesId: "s", ParentIndexNumber: 1, IndexNumber: 2 },
+    { Id: "e3", Name: "Épisode virtuel", Type: "Episode", SeriesId: "s", ParentIndexNumber: 1, IndexNumber: 3, IsVirtualItem: true },
+  ];
+  try {
+    const override = { key: "tv:111", seasonNumber: 1 };
+    await db.availabilityOverride.create({ data: override });
+    const synchronize = (full = false) => syncJellyfinLibrary({
+      readItems: async (account) => account && full
+        ? [...titles, { Id: "e3-real", Name: "Épisode 3", Type: "Episode", SeasonId: "s1", IndexNumber: 3 }]
+        : titles,
+      readExpected: async () => ({ 1: 3 }),
+    });
+    await synchronize();
+    const observed = await libraryState("tv", 111, "user:linked");
+    assert.deepEqual(observed.episodes, { 1: [1, 2] });
+    assert.equal(seasonAvailability(observed, 1, 3).forced, true);
+    assert.equal((await db.request.findUniqueOrThrow({ where: { id: request.id } })).status, "SEARCHING");
+    await db.availabilityOverride.delete({ where: { key_seasonNumber: override } });
+    assert.equal(await availabilityOf("tv", 111, "user:linked"), "partial");
+    await synchronize(true);
+    assert.equal(await availabilityOf("tv", 111, "user:linked"), "available");
+    assert.equal(await availabilityOf("tv", 111), "partial");
+    assert.equal((await db.request.findUniqueOrThrow({ where: { id: request.id } })).status, "AVAILABLE");
+    await synchronize(true);
+    assert.equal(await db.requestStatusHistory.count({ where: { requestId: request.id, toStatus: "AVAILABLE" } }), 1);
+  } finally {
+    await db.user.delete({ where: { id: user.id } });
+  }
+});
+
+test("la simulation et le nettoyage comptent uniquement les données temporaires expirées", async () => {
+  const { cleanupAionData } = await import("../src/modules/jobs/aion");
+  const old = new Date(Date.now() - 31 * 86_400_000);
+  const expired = await db.workflowTask.create({ data: { kind: "AION_CLEANUP", status: "DONE", createdAt: old, updatedAt: old } });
+  const latest = await db.workflowTask.create({ data: { kind: "AION_CLEANUP", status: "DONE", createdAt: new Date(), updatedAt: old } });
+  const uncertain = await db.workflowTask.create({ data: { kind: "SEARCH_RELEASE", status: "DONE", createdAt: old, updatedAt: old } });
+  await db.setting.upsert({ where: { key: "queue.lease" }, create: { key: "queue.lease", value: "test", updatedAt: old }, update: { updatedAt: old } });
+  assert.deepEqual(await cleanupAionData(true), { dryRun: true, runs: 1, leases: 1 });
+  assert.ok(await db.workflowTask.findUnique({ where: { id: expired.id } }));
+  assert.deepEqual(await cleanupAionData(false), { dryRun: false, runs: 1, leases: 1 });
+  assert.ok(await db.workflowTask.findUnique({ where: { id: latest.id } }));
+  assert.ok(await db.workflowTask.findUnique({ where: { id: uncertain.id } }));
 });
 
 after(async () => {

@@ -1,4 +1,5 @@
 import { tmdb, TmdbError } from "./client";
+import type { CatalogFilters } from "@/lib/catalog";
 import type {
   TmdbListItem,
   TmdbListResponse,
@@ -248,6 +249,20 @@ export function onTheAirTv(page?: number) {
   return list("/tv/on_the_air", { ...pageParams(page) }, "tv");
 }
 
+export async function catalogMedia(type: MediaType, filters: CatalogFilters, page: number) {
+  const year = type === "movie" ? { primary_release_year: filters.year } : { first_air_date_year: filters.year };
+  if (filters.q) {
+    const result = await list(`/search/${type}`, { query: filters.q, include_adult: "false", ...year, ...pageParams(page) }, type);
+    return { ...result, items: filters.genre ? result.items.filter((item) => item.genreIds.includes(filters.genre)) : result.items };
+  }
+  const sort = filters.sort === "recent" ? (type === "movie" ? "primary_release_date.desc" : "first_air_date.desc")
+    : filters.sort === "rated" ? "vote_average.desc" : "popularity.desc";
+  return list(`/discover/${type}`, {
+    ...pageParams(page), ...year, include_adult: "false", with_genres: filters.genre || undefined, sort_by: sort,
+    "vote_count.gte": filters.sort === "rated" ? 50 : undefined,
+  }, type);
+}
+
 export async function movieDetails(id: number): Promise<MediaDetails> {
   const detail = await tmdb().get<TmdbMovieDetail>(`/movie/${id}`, { append_to_response: "credits,release_dates" });
   return commonDetails(detail, "movie");
@@ -284,6 +299,18 @@ export async function tvDetails(id: number): Promise<TvDetails> {
 }
 
 /** Détails quel que soit le type, pour les routes dynamiques. */
+export async function expectedTvEpisodes(id: number) {
+  const detail = await tmdb().get<TmdbTvDetail>(`/tv/${id}`, {}, 21_600);
+  if (!Array.isArray(detail.seasons)) throw new TmdbError(502, "TMDB_INCOMPLETE", "Saisons TMDB manquantes");
+  return Object.fromEntries(detail.seasons.filter((season) => season.season_number > 0)
+    .map((season) => [season.season_number, season.episode_count]));
+}
+
+export async function tvSeasonEpisodes(id: number, season: number) {
+  const result = await tmdb().get<{ episodes: { episode_number: number; name: string; air_date: string | null }[] }>(`/tv/${id}/season/${season}`);
+  return result.episodes.map((episode) => ({ number: episode.episode_number, name: episode.name, airDate: episode.air_date }));
+}
+
 export async function mediaDetails(mediaType: MediaType, id: number): Promise<MediaDetails | TvDetails> {
   return mediaType === "movie" ? movieDetails(id) : tvDetails(id);
 }
@@ -294,6 +321,10 @@ async function genreList(mediaType: MediaType): Promise<Map<number, string>> {
   const path = mediaType === "movie" ? "/genre/movie/list" : "/genre/tv/list";
   const response = await tmdb().get<GenreListResponse>(path, {}, 86_400);
   return new Map(response.genres.map((genre) => [genre.id, genre.name]));
+}
+
+export async function allGenres(mediaType: MediaType) {
+  return [...await genreList(mediaType)];
 }
 
 /** Noms de genres pour des identifiants TMDB (lecture de listes mise en cache). */

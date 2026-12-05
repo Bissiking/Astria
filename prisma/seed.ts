@@ -36,7 +36,6 @@ const DEFAULT_INTEGRATIONS = [
   { kind: "SONARR" as const, label: "Sonarr", settings: {} },
   { kind: "LIDARR" as const, label: "Lidarr", settings: {} },
   { kind: "GOTIFY" as const, label: "Gotify", settings: {} },
-  { kind: "QBITTORRENT" as const, label: "qBittorrent", settings: {} },
   { kind: "ROMM" as const, label: "RomM", settings: {} },
   { kind: "FILEBROWSER" as const, label: "FileBrowser Quantum", settings: {} },
 ] as const;

@@ -1,4 +1,5 @@
 import { env, integrationConfigured } from "@/lib/env";
+import { z } from "zod";
 
 export class JellyfinError extends Error {
   constructor(
@@ -10,13 +11,25 @@ export class JellyfinError extends Error {
   }
 }
 
-type JellyfinItem = {
-  Id: string;
-  Name: string;
-  Type?: string;
-  ProductionYear?: number | null;
-  ProviderIds?: Record<string, string>;
-};
+const libraryPage = z.object({
+  StartIndex: z.number().int().nonnegative(),
+  TotalRecordCount: z.number().int().nonnegative(),
+  Items: z.array(z.object({
+    Id: z.string().min(1),
+    Name: z.string(),
+    Type: z.enum(["Movie", "Series", "Season", "Episode", "MusicAlbum"]),
+    ProviderIds: z.record(z.string(), z.string()).nullish(),
+    SeriesId: z.string().nullish(),
+    SeasonId: z.string().nullish(),
+    IndexNumber: z.number().int().nullish(),
+    IndexNumberEnd: z.number().int().nullish(),
+    ParentIndexNumber: z.number().int().nullish(),
+    IsVirtualItem: z.boolean().optional(),
+    LocationType: z.string().optional(),
+  })),
+});
+
+export type LibraryItem = z.infer<typeof libraryPage>["Items"][number];
 
 const TIMEOUT_MS = 6_000;
 const MAX_ATTEMPTS = 2;
@@ -47,7 +60,7 @@ export class JellyfinClient {
     this.apiKey = JELLYFIN_API_KEY;
   }
 
-  private async request<T>(path: string, query: Record<string, string> = {}): Promise<T> {
+  private async request(path: string, query: Record<string, string>): Promise<unknown> {
     const url = new URL(`${this.baseUrl}${path}`);
     for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
 
@@ -58,9 +71,9 @@ export class JellyfinClient {
           headers: { Accept: "application/json", ...jellyfinAuthHeaders(this.apiKey) },
           signal: AbortSignal.timeout(TIMEOUT_MS),
           redirect: "error",
-          next: { revalidate: 300 },
+          cache: "no-store",
         });
-        if (response.ok) return (await response.json()) as T;
+        if (response.ok) return await response.json();
         lastError = new JellyfinError(response.status, "JELLYFIN_UNAVAILABLE", `Jellyfin a répondu ${response.status}`);
       } catch (error) {
         lastError =
@@ -73,51 +86,39 @@ export class JellyfinClient {
     throw lastError;
   }
 
-  /** Identifiants TMDB de toute la bibliothèque, en une seule lecture. */
-  async tmdbIds(): Promise<Set<string>> {
-    const response = await this.request<{ Items: JellyfinItem[] }>("/Items", {
-      Recursive: "true",
-      IncludeItemTypes: "Movie,Series",
-      Fields: "ProviderIds",
-      Limit: "5000",
-    });
-
-    const ids = new Set<string>();
-    for (const item of response.Items ?? []) {
-      const tmdbId = item.ProviderIds?.Tmdb;
-      if (tmdbId) ids.add(`${item.Type === "Series" ? "tv" : "movie"}:${tmdbId}`);
-    }
-    return ids;
+  async libraryItems(userId?: string): Promise<LibraryItem[]> {
+    const items: LibraryItem[] = [];
+    const seen = new Set<string>();
+    let total: number | undefined;
+    do {
+      const start = items.length;
+      const page = libraryPage.parse(await this.request("/Items", {
+        Recursive: "true",
+        IncludeItemTypes: "Movie,Series,Season,Episode,MusicAlbum",
+        Fields: "ProviderIds",
+        EnableImages: "false",
+        EnableUserData: "false",
+        EnableTotalRecordCount: "true",
+        IsMissing: "false",
+        SortBy: "SortName,ProductionYear",
+        StartIndex: String(start),
+        Limit: "1000",
+        ...(userId ? { UserId: userId } : {}),
+      }));
+      total ??= page.TotalRecordCount;
+      if (page.StartIndex !== start || page.TotalRecordCount !== total ||
+          start + page.Items.length > total || (!page.Items.length && start < total)) {
+        throw new JellyfinError(502, "JELLYFIN_INCOMPLETE", "La bibliothèque a changé pendant la pagination");
+      }
+      for (const item of page.Items) {
+        if (seen.has(item.Id)) throw new JellyfinError(502, "JELLYFIN_INCOMPLETE", "Pagination Jellyfin incohérente");
+        seen.add(item.Id);
+        items.push(item);
+      }
+    } while (items.length < total);
+    return items;
   }
 
-  /** Titres de la bibliothèque (recherche locale d'un contenu précis). */
-  async search(term: string): Promise<JellyfinItem[]> {
-    const response = await this.request<{ Items: JellyfinItem[] }>("/Items", {
-      searchTerm: term,
-      Recursive: "true",
-      IncludeItemTypes: "Movie,Series",
-      Fields: "ProviderIds",
-      Limit: "20",
-    });
-    return response.Items ?? [];
-  }
-
-  /** Identifiants Deezer des albums de la bibliothèque musicale. */
-  async musicIds(): Promise<Set<string>> {
-    const response = await this.request<{ Items: JellyfinItem[] }>("/Items", {
-      Recursive: "true",
-      IncludeItemTypes: "MusicAlbum",
-      Fields: "ProviderIds",
-      Limit: "5000",
-    });
-
-    const ids = new Set<string>();
-    for (const item of response.Items ?? []) {
-      const deezerId = item.ProviderIds?.Deezer;
-      if (deezerId) ids.add(`album:${deezerId}`);
-    }
-    return ids;
-  }
 }
 
 export function jellyfinConfigured(): boolean {

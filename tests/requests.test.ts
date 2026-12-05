@@ -2,7 +2,7 @@ import "dotenv/config";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { AUTO_APPROVE_KEYS } from "../src/modules/permissions/catalog";
@@ -27,7 +27,9 @@ before(async () => {
   try {
     await connection.query(`CREATE SCHEMA "${testSchema}"`);
     await connection.query(`SET search_path TO "${testSchema}"`);
-    for (const migration of ["20261005145513_init", "20261128150000_astria_requests_account", "20261129120000_music_album", "20261204210000_series_request_attempts"]) {
+    const migrations = (await readdir("prisma/migrations", { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+    for (const migration of migrations) {
       await connection.query(await readFile(`prisma/migrations/${migration}/migration.sql`, "utf8"));
     }
   } finally { connection.release(); }
@@ -248,4 +250,47 @@ test("une demande globale active masque uniquement les saisons couvertes et la d
   const existing = [{ status: "PENDING", scopeKey: "all", requestedSeasons: [1, 2] }];
   assert.deepEqual(seriesRequestOptions(seasons, existing), { remaining: [{ seasonNumber: 3 }], canRequestAll: false });
   assert.equal(seriesRequestOptions(seasons, [{ ...existing[0], status: "AVAILABLE" }]).canRequestAll, true);
+});
+
+test("deux comptes ne peuvent pas demander simultanément la même saison", async () => {
+  const first = await user();
+  const second = await user();
+  const results = await Promise.allSettled([series(first.identity, 2, 999120), series(second.identity, 2, 999120)]);
+  assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+  assert.equal(results.find((result) => result.status === "rejected")?.reason.status, 409);
+
+  const active = await db.request.findFirstOrThrow({ where: { tmdbId: 999120 } });
+  await db.request.update({ where: { id: active.id }, data: { status: "SEARCHING" } });
+  await assert.rejects(series(second.identity, 2, 999120), { status: 409 });
+  await db.request.update({ where: { id: active.id }, data: { status: "ERROR" } });
+  await assert.rejects(series(second.identity, 2, 999120), { status: 409 });
+  const remaining = await series(first.identity, 0, 999120, true);
+  assert.deepEqual(remaining.requestedSeasons, [1, 3]);
+  await assert.rejects(series(second.identity, 3, 999120), { status: 409 });
+});
+
+test("les comptes et les demandes existantes suivent le rôle VIP, avec une priorité basse pour les séries complètes", async () => {
+  const owner = await user();
+  const first = await series(owner.identity, 1, 999130);
+  const second = await series(owner.identity, 1, 999131);
+  const all = await series(owner.identity, 0, 999130, true);
+  assert.equal(first.priority, 100);
+  await db.user.update({ where: { id: owner.id }, data: { roles: ["ASTRIA:Vip"] } });
+  const query = { where: { userId: owner.id }, orderBy: [{ priority: "desc" }, { createdAt: "asc" }, { id: "asc" }] } as const;
+  const queue = await db.request.findMany({ ...query, orderBy: [...query.orderBy] });
+  assert.deepEqual(queue.map((entry) => [entry.id, entry.priority]), [[first.id, 200], [second.id, 200], [all.id, 10]]);
+  await db.user.update({ where: { id: owner.id }, data: { roles: [] } });
+  assert.deepEqual((await db.request.findMany({ ...query, orderBy: [...query.orderBy] })).map((entry) => entry.priority), [100, 100, 10]);
+});
+
+test("la demande des saisons restantes exclut les saisons disponibles et déjà couvertes", async () => {
+  const owner = await user();
+  await db.jellyfinSnapshot.upsert({ where: { scope: "global" }, create: { scope: "global", syncedAt: new Date() }, update: {} });
+  await db.jellyfinTitle.create({ data: {
+    scope: "global", key: "tv:999140", jellyfinIds: ["series"], expected: { 1: 10, 2: 10, 3: 10 },
+    episodes: { 1: Array.from({ length: 10 }, (_, index) => index + 1), 2: [1] },
+  } });
+  await assert.rejects(series(owner.identity, 1, 999140), { status: 409 });
+  await series(owner.identity, 2, 999140);
+  assert.deepEqual((await series(owner.identity, 0, 999140, true)).requestedSeasons, [3]);
 });

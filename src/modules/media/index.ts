@@ -1,54 +1,56 @@
 import { cache } from "react";
-import { jellyfin, jellyfinConfigured } from "@/modules/jellyfin/client";
+import { db } from "@/lib/db";
+import type { RouteMediaType } from "@/lib/media-type";
+import type { Prisma } from "@/generated/prisma/client";
+import { titleAvailability, type Availability, type ExpectedEpisodes, type LibraryState, type SeasonEpisodes } from "./library-state";
 
-export type Availability = "available" | "missing" | "unknown";
-
+export type { Availability, LibraryState };
 export type AvailabilityKey = string;
+export const availabilityKey = (mediaType: RouteMediaType, id: number): AvailabilityKey => `${mediaType}:${id}`;
+export const libraryScope = (jellyfinUserId?: string | null) => jellyfinUserId ? `user:${jellyfinUserId}` : "global";
 
-export function availabilityKey(mediaType: "movie" | "tv" | "album", id: number): AvailabilityKey {
-  return `${mediaType}:${id}`;
+export const scopeForSubject = cache(async (subject: string) => {
+  const user = await db.user.findUniqueOrThrow({ where: { subject }, select: { jellyfinUserId: true } });
+  return libraryScope(user.jellyfinUserId);
+});
+
+export async function readLibrary(keys: readonly AvailabilityKey[], scope = "global", tx: Prisma.TransactionClient = db) {
+  if (!keys.length) return new Map<AvailabilityKey, LibraryState>();
+  const [snapshot, titles, overrides] = await Promise.all([
+    tx.jellyfinSnapshot.findUnique({ where: { scope }, select: { scope: true } }),
+    tx.jellyfinTitle.findMany({ where: { scope, key: { in: [...keys] } } }),
+    tx.availabilityOverride.findMany({ where: { key: { in: [...keys] } } }),
+  ]);
+  const byKey = new Map(titles.map((title) => [title.key, title]));
+  const forcedByKey = new Map<string, number[]>();
+  for (const { key, seasonNumber } of overrides) {
+    const seasons = forcedByKey.get(key) ?? [];
+    seasons.push(seasonNumber);
+    forcedByKey.set(key, seasons);
+  }
+  return new Map(keys.map((key) => {
+    const title = byKey.get(key);
+    const state: LibraryState = {
+      indexed: Boolean(snapshot),
+      present: Boolean(title),
+      episodes: (title?.episodes ?? {}) as SeasonEpisodes,
+      expected: (title?.expected ?? {}) as ExpectedEpisodes,
+      forced: forcedByKey.get(key) ?? [],
+    };
+    return [key, state];
+  }));
 }
 
-/**
- * État de disponibilité d'un ensemble de contenus dans la bibliothèque Jellyfin.
- * Une lecture unique de la bibliothèque est partagée par render (memoïsation React),
- * et toute erreur devient « unknown » : Jellyfin ne casse jamais l'affichage.
- */
-export const resolveAvailability = cache(
-  async (keys: AvailabilityKey[]): Promise<Map<AvailabilityKey, Availability>> => {
-    const result = new Map<AvailabilityKey, Availability>();
+export async function libraryState(mediaType: RouteMediaType, id: number, scope = "global", tx: Prisma.TransactionClient = db) {
+  const key = availabilityKey(mediaType, id);
+  return (await readLibrary([key], scope, tx)).get(key)!;
+}
 
-    if (!jellyfinConfigured()) {
-      for (const key of keys) result.set(key, "unknown");
-      return result;
-    }
+export const resolveAvailability = cache(async (keys: AvailabilityKey[], scope = "global"): Promise<Map<AvailabilityKey, Availability>> => {
+  const states = await readLibrary(keys, scope);
+  return new Map([...states].map(([key, state]) => [key, titleAvailability(state, key.startsWith("tv:"))]));
+});
 
-    const hasMedia = keys.some((key) => !key.startsWith("album:"));
-    const hasMusic = keys.some((key) => key.startsWith("album:"));
-
-    let library = new Set<string>();
-    let musicLibrary = new Set<string>();
-    try {
-      if (hasMedia) library = await jellyfin().tmdbIds();
-      if (hasMusic) musicLibrary = await jellyfin().musicIds();
-    } catch (error) {
-      console.warn("[media] bibliothèque Jellyfin indisponible", error);
-      for (const key of keys) result.set(key, "unknown");
-      return result;
-    }
-
-    for (const key of keys) {
-      const source = key.startsWith("album:") ? musicLibrary : library;
-      result.set(key, source.has(key) ? "available" : "missing");
-    }
-    return result;
-  },
-);
-
-export async function availabilityOf(
-  mediaType: "movie" | "tv" | "album",
-  id: number,
-): Promise<Availability> {
-  const map = await resolveAvailability([availabilityKey(mediaType, id)]);
-  return map.get(availabilityKey(mediaType, id)) ?? "unknown";
+export async function availabilityOf(mediaType: RouteMediaType, id: number, scope = "global"): Promise<Availability> {
+  return titleAvailability(await libraryState(mediaType, id, scope), mediaType === "tv");
 }

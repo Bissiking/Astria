@@ -1,7 +1,8 @@
 import { SearchX } from "lucide-react";
 import { notFound } from "next/navigation";
 import { MusicError, searchMusic } from "@/modules/music";
-import { availabilityKey, resolveAvailability } from "@/modules/media";
+import { availabilityKey, resolveAvailability, scopeForSubject } from "@/modules/media";
+import { requireIdentity } from "@/modules/auth/session";
 import { getDictionary } from "@/lib/i18n";
 import { isSectionEnabled } from "@/lib/sections";
 import { MusicCard } from "@/components/music/music-card";
@@ -41,7 +42,8 @@ export default async function MusicPage({
   }
 
   const keys = items.map((item) => availabilityKey("album", item.albumId));
-  const availability = await resolveAvailability(keys);
+  const identity = await requireIdentity();
+  const availability = await resolveAvailability(keys, await scopeForSubject(identity.subject));
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 pb-20 pt-8 sm:px-6 lg:px-8">

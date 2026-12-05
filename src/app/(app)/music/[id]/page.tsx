@@ -2,9 +2,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Clock, Disc3 } from "lucide-react";
-import { auth } from "@/modules/auth";
+import { requireSession } from "@/modules/auth/session";
 import { MusicError, musicDetails } from "@/modules/music";
-import { availabilityKey, resolveAvailability } from "@/modules/media";
+import { availabilityOf, scopeForSubject } from "@/modules/media";
 import { db } from "@/lib/db";
 import { getDictionary } from "@/lib/i18n";
 import { isSectionEnabled } from "@/lib/sections";
@@ -53,17 +53,12 @@ export default async function AlbumPage({ params }: { params: Promise<Params> })
     throw error;
   }
 
-  const availability = (await resolveAvailability([availabilityKey("album", albumId)])).get(
-    availabilityKey("album", albumId),
-  ) ?? "unknown";
-
-  const session = await auth();
-  const existingRequest = session?.user?.id
-    ? await db.request.findFirst({
+  const session = await requireSession();
+  const availability = await availabilityOf("album", albumId, await scopeForSubject(session.user.sub));
+  const existingRequest = await db.request.findFirst({
         where: { mediaType: "ALBUM", tmdbId: albumId, userId: session.user.id },
         orderBy: { createdAt: "desc" },
-      })
-    : null;
+      });
 
   const duration = formatDuration(details.duration);
   const cover = details.coverLarge ?? details.cover;
@@ -161,7 +156,7 @@ export default async function AlbumPage({ params }: { params: Promise<Params> })
                     {t.nav.requests}
                   </Link>
                 </div>
-              ) : session ? (
+              ) : availability !== "available" ? (
                 <MusicRequestButton
                   albumId={albumId}
                   label={t.media.request}

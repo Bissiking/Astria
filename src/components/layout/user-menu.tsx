@@ -19,6 +19,7 @@ export type SessionUser = {
   image?: string | null;
   roles?: string[];
   isVip?: boolean;
+  christmasMode?: boolean;
 };
 
 function initials(name?: string | null, email?: string | null) {
@@ -39,21 +40,24 @@ export function UserMenu({
 }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2 transition-colors hover:bg-secondary focus-visible:outline-2">
-        <Avatar className="size-8 border border-border/60">
+      <DropdownMenuTrigger aria-label={labels.profile} className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2 transition-colors hover:bg-secondary focus-visible:outline-2">
+        <span className="relative">
+        <Avatar className="size-8">
           {user.image ? <AvatarImage src={user.image} alt="" /> : null}
-          <AvatarFallback className="bg-primary/20 text-xs font-semibold text-accent-foreground">
+          <AvatarFallback className={`text-xs font-semibold ${user.isVip ? "bg-pending/15 text-pending" : "bg-primary/20 text-accent-foreground"}`}>
             {initials(user.name, user.email)}
           </AvatarFallback>
         </Avatar>
-        <span className={`hidden max-w-28 truncate text-sm font-medium md:block ${user.isVip ? "text-amber-700 dark:text-[#D4AF37]" : "text-muted-foreground"}`}>
+        {user.christmasMode && <span className="christmas-hat" aria-hidden="true"><i /></span>}
+        </span>
+        <span className={`hidden max-w-28 truncate text-sm font-medium md:block ${user.isVip ? "vip-name" : "text-muted-foreground"}`}>
           {user.name ?? user.email}
         </span>
         <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuLabel className="flex flex-col gap-0.5">
-          <span className={`truncate text-sm font-semibold ${user.isVip ? "text-amber-700 dark:text-[#D4AF37]" : "text-foreground"}`}>
+          <span className={`truncate text-sm font-semibold ${user.isVip ? "vip-name" : "text-foreground"}`}>
             {user.name ?? user.email}
           </span>
           {user.email ? (

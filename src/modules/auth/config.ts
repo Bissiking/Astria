@@ -19,7 +19,7 @@ export const authConfig = {
   },
   callbacks: {
     authorized({ auth, request }) {
-      if (request.nextUrl.pathname === "/signin") return true;
+      if (request.nextUrl.pathname === "/signin" || request.nextUrl.pathname === "/health") return true;
       // Les API renvoient leurs propres 401 JSON et contrôlent le compte actif.
       if (request.nextUrl.pathname.startsWith("/api/")) return true;
       // Sections Jeux et Musique coupées en production, conservées en dev :

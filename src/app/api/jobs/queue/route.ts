@@ -11,6 +11,7 @@ export async function POST(request: Request) {
     const supplied = Buffer.from(request.headers.get("authorization") ?? "");
     const expected = Buffer.from(`Bearer ${secret}`);
     if (secret.length < 32 || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) throw unauthorized();
-    return NextResponse.json(await processFavoriteQueue(), { headers: { "Cache-Control": "no-store" } });
+    const queue = await processFavoriteQueue();
+    return NextResponse.json(queue, { headers: { "Cache-Control": "no-store" } });
   });
 }

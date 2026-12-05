@@ -1,87 +1,56 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Star } from "lucide-react";
+import { Bell, Check } from "lucide-react";
 import type { MediaSummary } from "@/modules/tmdb";
-import type { Availability } from "@/modules/media";
+import type { Availability } from "@/modules/media/library-state";
 import { cn } from "@/lib/utils";
-
-const BEAM: Record<Availability, string> = {
-  available: "bg-available",
-  missing: "bg-beam",
-  unknown: "bg-muted-foreground/40",
-};
+import { movieProgressLabel, type MovieProgress } from "@/lib/movie-progress";
 
 export function availabilityLabel(availability: Availability): string {
-  if (availability === "available") return "Disponible dans la bibliothèque";
-  if (availability === "missing") return "Pas encore dans la bibliothèque";
-  return "État non vérifié";
+  if (availability === "available") return "Sur Jellyfin";
+  if (availability === "partial") return "Partiellement disponible";
+  if (availability === "missing") return "Indisponible sur Jellyfin";
+  return "Disponibilité non vérifiée";
 }
 
-export function MediaCard({
-  item,
-  availability,
-  priority = false,
-  className,
-}: {
+export function MediaCard({ item, availability, requested = false, movieProgress, genre, priority = false, className, returnTo, onNavigate }: {
   item: MediaSummary;
   availability: Availability;
+  requested?: boolean;
+  movieProgress?: MovieProgress;
+  genre?: string;
   priority?: boolean;
   className?: string;
+  returnTo?: string;
+  onNavigate?: () => void;
 }) {
-  const typeLabel = item.mediaType === "movie" ? "Film" : "Série";
-  const label = availabilityLabel(availability);
-
+  const available = availability === "available" || availability === "partial";
+  const pending = requested && availability !== "available";
+  const link = `/media/${item.mediaType}/${item.tmdbId}`;
   return (
-    <Link
-      href={`/media/${item.mediaType}/${item.tmdbId}`}
-      className={cn("group relative block min-w-0", className ?? "w-40 shrink-0 sm:w-44")}
-      title={item.title}
-      data-availability={availability}
-    >
-      <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-border/70 bg-card">
-        {item.posterPath ? (
-          <Image
-            src={`https://image.tmdb.org/t/p/w342${item.posterPath}`}
-            alt={item.title}
-            fill
-            sizes="(max-width: 640px) 40vw, 176px"
-            className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-            priority={priority}
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center px-3 text-center text-xs text-muted-foreground">
-            {item.title}
-          </div>
-        )}
-
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background/85 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-
-        <span
-          aria-hidden="true"
-          className={cn("absolute inset-x-0 bottom-0 h-[3px]", BEAM[availability])}
-        />
-        <span className="sr-only">{label}</span>
-
-        <span className="absolute left-2 top-2 rounded-md bg-background/80 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground backdrop-blur-sm">
-          {typeLabel}
-        </span>
+    <Link href={returnTo ? `${link}?retour=${encodeURIComponent(returnTo)}` : link}
+      onNavigate={onNavigate} prefetch={false}
+      className={cn("group relative block min-w-0 rounded-lg", className ?? "w-40 shrink-0 sm:w-44")} data-availability={availability}>
+      <div className="poster-frame relative overflow-hidden rounded-lg bg-card">
+        {item.posterPath ? <Image src={`https://image.tmdb.org/t/p/w342${item.posterPath}`} alt="" fill
+          sizes="(max-width: 640px) 48vw, (max-width: 1023px) 30vw, 210px"
+          className="object-cover" priority={priority} /> :
+          <div className="flex h-full items-end bg-linear-to-b from-accent to-card p-3 font-display text-lg font-semibold">{item.title}</div>}
+        <div className="absolute right-2 top-2 flex gap-1">
+          {available && <span aria-hidden className="poster-status text-available"><Check size={15} /></span>}
+          {pending && <span aria-hidden className="poster-status text-pending"><Bell size={14} /></span>}
+        </div>
+        {available || pending ? <div aria-hidden className="absolute inset-x-0 bottom-0 flex h-[3px] bg-border">
+          {available && <span className={cn("bg-available", availability === "partial" ? "w-2/3" : "w-full")} />}
+          {pending && <span className="flex-1 bg-pending" />}
+        </div> : null}
       </div>
-
-      <div className="mt-2 space-y-0.5">
-        <p className="min-h-10 line-clamp-2 break-words text-sm font-medium leading-snug text-foreground transition-colors group-hover:text-accent-foreground">
-          {item.title}
-        </p>
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          {item.year ? <span>{item.year}</span> : null}
-          {item.year && item.voteAverage > 0 ? <span aria-hidden="true">·</span> : null}
-          {item.voteAverage > 0 ? (
-            <span className="inline-flex items-center gap-0.5">
-              <Star aria-hidden="true" className="size-3 fill-pending text-pending" />
-              {item.voteAverage.toFixed(1)}
-            </span>
-          ) : null}
-        </p>
-      </div>
+      <p className="mt-2 line-clamp-2 text-sm font-semibold leading-snug group-hover:text-accent-foreground">{item.title}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{[item.year, genre].filter(Boolean).join(" / ")}</p>
+      {availability === "partial" ? <p className="mt-0.5 text-xs text-available">Partiellement disponible</p> :
+        !movieProgress && <span className="sr-only">{availabilityLabel(availability)}</span>}
+      {movieProgress && <p className="mt-0.5 text-xs text-pending">{movieProgressLabel(movieProgress)}</p>}
+      {pending && <span className="sr-only">Demandé</span>}
     </Link>
   );
 }

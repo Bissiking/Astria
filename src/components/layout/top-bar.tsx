@@ -19,19 +19,22 @@ export async function TopBar() {
   const session = await auth();
   if (!session?.user?.sub) return null;
 
-  const profile = await db.user.findUnique({ where: { subject: session.user.sub }, select: { roles: true, isVip: true } });
+  const profile = await db.user.findUnique({ where: { subject: session.user.sub }, select: { name: true, nickname: true, roles: true, isVip: true, christmasMode: true } });
   const roles = profile?.roles ?? [];
   const identity = { subject: session.user.sub, roles };
   const user = {
-    name: session.user.name ?? null,
+    name: profile?.name ?? profile?.nickname ?? session.user.name ?? null,
     email: session.user.email ?? null,
     image: session.user.image ?? null,
     roles,
     isVip: isVip(roles, profile?.isVip ?? false),
+    christmasMode: profile?.christmasMode ?? false,
   };
 
   const links: NavLink[] = [
     { href: "/", label: t.nav.home },
+    { href: "/films", label: "Films" },
+    { href: "/series", label: "Séries" },
     { href: "/requests", label: t.nav.requests },
   ];
   // Sections coupées en production (voir src/lib/sections.ts) : Musique et Jeux
@@ -48,17 +51,17 @@ export async function TopBar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl">
-      <div className="mx-auto flex min-h-16 max-w-[1600px] flex-wrap items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6 lg:flex-nowrap lg:py-0">
+      <div className="portal-shell flex min-h-16 flex-wrap items-center gap-3 py-3 sm:gap-4 lg:min-h-[76px] lg:flex-nowrap lg:gap-8 lg:py-0">
         <Logo className="shrink-0" />
 
         <NavLinks links={links} className="hidden shrink-0 lg:flex" />
 
         <SearchInput
-          className="order-last basis-full lg:order-none lg:min-w-36 lg:basis-auto lg:flex-1 lg:max-w-md"
+          className="order-last basis-full lg:order-none lg:ml-auto lg:min-w-36 lg:max-w-74 lg:basis-auto"
           placeholder={t.search.placeholder}
         />
 
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
           <UserMenu
             user={user}
             admin={canOpenAdmin}

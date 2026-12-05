@@ -1,48 +1,33 @@
 import type { RequestStatus } from "@/generated/prisma/client";
+import { Bell, Check, CircleAlert, Clock3, Download } from "lucide-react";
 import { getDictionary } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { movieProgressLabel, type MovieProgress } from "@/lib/movie-progress";
 
 const KEY: Record<RequestStatus, keyof ReturnType<typeof getDictionary>["status"]> = {
-  PENDING: "pendingApproval",
-  APPROVED: "approved",
-  REJECTED: "refused",
-  SEARCHING: "searching",
-  RELEASE_SELECTED: "releaseFound",
-  DOWNLOADING: "downloading",
-  IMPORTING: "importing",
-  AVAILABLE: "available",
-  PARTIALLY_AVAILABLE: "partial",
-  ERROR: "error",
-};
-
-const COLOR: Record<RequestStatus, string> = {
-  PENDING: "bg-pending/15 text-pending border-pending/30",
-  APPROVED: "bg-beam/15 text-accent-foreground border-beam/30",
-  REJECTED: "bg-failure/15 text-failure border-failure/30",
-  SEARCHING: "bg-beam/15 text-accent-foreground border-beam/30",
-  RELEASE_SELECTED: "bg-beam/15 text-accent-foreground border-beam/30",
-  DOWNLOADING: "bg-beam/15 text-accent-foreground border-beam/30",
-  IMPORTING: "bg-beam/15 text-accent-foreground border-beam/30",
-  AVAILABLE: "bg-available/15 text-available border-available/30",
-  PARTIALLY_AVAILABLE: "bg-pending/15 text-pending border-pending/30",
-  ERROR: "bg-failure/15 text-failure border-failure/30",
+  PENDING: "pendingApproval", APPROVED: "approved", REJECTED: "refused", SEARCHING: "searching",
+  RELEASE_SELECTED: "releaseFound", DOWNLOADING: "downloading", IMPORTING: "importing",
+  AVAILABLE: "available", PARTIALLY_AVAILABLE: "partial", ERROR: "error",
 };
 
 export function requestStatusLabel(status: RequestStatus): string {
   return getDictionary().status[KEY[status]];
 }
 
-export function RequestStatusBadge({ status, className }: { status: RequestStatus; className?: string }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium",
-        COLOR[status],
-        className,
-      )}
-    >
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-      {requestStatusLabel(status)}
-    </span>
-  );
+export function RequestStatusBadge({ status, movieProgress, className, plain = false }: {
+  status: RequestStatus; movieProgress?: MovieProgress; className?: string; plain?: boolean;
+}) {
+  const Available = status === "AVAILABLE" || status === "PARTIALLY_AVAILABLE";
+  const failed = status === "REJECTED" || status === "ERROR";
+  const progress = !Available && !failed && status !== "PENDING" ? movieProgress : undefined;
+  const Icon = Available ? Check : failed ? CircleAlert : progress?.kind === "downloading" ? Download : progress ? Clock3 : Bell;
+  return <span className={cn(
+    "inline-flex w-fit items-center gap-1.5 text-xs font-medium",
+    Available ? "text-available" : failed ? "text-failure" : "text-pending",
+    !plain && "rounded-lg border border-current/25 bg-current/5 px-2.5 py-1",
+    className,
+  )}>
+    <Icon aria-hidden className="size-3.5 shrink-0" />
+    {progress ? movieProgressLabel(progress) : requestStatusLabel(status)}
+  </span>;
 }

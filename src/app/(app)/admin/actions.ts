@@ -4,11 +4,10 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/modules/auth/session";
 import { can } from "@/modules/permissions";
-import { policySchema, activeWhere, isVip } from "@/modules/requests/policy";
+import { policySchema, isVip } from "@/modules/requests/policy";
 import { AUTO_APPROVE_KEYS } from "@/modules/permissions/catalog";
 import { arrSettingsSchema, arrOptions, arrJson, externalJson } from "@/modules/integrations/config";
 import { rommPlatforms } from "@/modules/romm/client";
-import { qbittorrentVersion } from "@/modules/qbittorrent/client";
 import { processFavoriteQueue } from "@/modules/requests/queue";
 import { jellyfinAuthHeaders } from "@/modules/jellyfin/client";
 import { env } from "@/lib/env";
@@ -63,9 +62,6 @@ export async function saveUser(_prev: ActionState, form: FormData): Promise<Acti
           update: { granted: autoApprove },
         });
       }
-      const priority = isVip(updated.roles, updated.isVip) ? 200 : 100;
-      await tx.request.updateMany({ where: { userId: input.id, ...activeWhere, NOT: { scopeKey: "all", mediaType: "SERIES" } }, data: { priority } });
-      await tx.gameRequest.updateMany({ where: { userId: input.id, ...activeWhere }, data: { priority } });
       await tx.auditLog.create({ data: { actorUserId: admin.id, action: "user.update", target: input.id, metadata: { active: updated.isActive, vip: updated.isVip, limit, jellyfinLinked: Boolean(jellyfinUserId), autoApprove } } });
     });
     refreshAdmin(); return { message: "Utilisateur mis à jour." };
@@ -90,19 +86,18 @@ export async function saveArr(_prev: ActionState, form: FormData): Promise<Actio
 
 export async function checkIntegration(_prev: ActionState, form: FormData): Promise<ActionState> {
   const { user } = await actor("settings.manage");
-  const parsed = z.enum(["RADARR", "SONARR", "LIDARR", "ROMM", "QBITTORRENT"]).safeParse(form.get("kind"));
+  const parsed = z.enum(["RADARR", "SONARR", "LIDARR", "ROMM"]).safeParse(form.get("kind"));
   if (!parsed.success) return { error: true, message: "Intégration invalide" };
   const kind = parsed.data;
   const start = Date.now();
   try {
     if (kind === "ROMM") await rommPlatforms();
-    else if (kind === "QBITTORRENT") await qbittorrentVersion();
     else await arrJson(kind, "system/status");
-    await db.integration.upsert({ where: { kind }, create: { kind, label: kind === "QBITTORRENT" ? "qBittorrent" : kind, health: "UP", lastCheckAt: new Date() }, update: { health: "UP", lastCheckAt: new Date() } });
+    await db.integration.upsert({ where: { kind }, create: { kind, label: kind, health: "UP", lastCheckAt: new Date() }, update: { health: "UP", lastCheckAt: new Date() } });
     await audit({ actorUserId: user.id, action: "integration.check", target: kind });
     refreshAdmin(); return { message: `Connexion vérifiée (${Date.now() - start} ms).` };
   } catch (error) {
-    await db.integration.upsert({ where: { kind }, create: { kind, label: kind === "QBITTORRENT" ? "qBittorrent" : kind, health: "DOWN", lastCheckAt: new Date() }, update: { health: "DOWN", lastCheckAt: new Date() } });
+    await db.integration.upsert({ where: { kind }, create: { kind, label: kind, health: "DOWN", lastCheckAt: new Date() }, update: { health: "DOWN", lastCheckAt: new Date() } });
     refreshAdmin(); return actionError(error);
   }
 }
@@ -133,6 +128,9 @@ export async function decideRequest(_prev: ActionState, form: FormData): Promise
     const input = z.object({ id: z.string().cuid(), kind: z.enum(["media", "game"]), status: z.enum(["APPROVED", "REJECTED", "AVAILABLE"]), reason: z.string().trim().max(500) }).parse(Object.fromEntries(form));
     if (input.status === "REJECTED" && !input.reason) throw badRequest("Indiquez un motif de refus.");
     const current = input.kind === "game" ? await db.gameRequest.findUniqueOrThrow({ where: { id: input.id } }) : await db.request.findUniqueOrThrow({ where: { id: input.id } });
+    if (input.status === "AVAILABLE" && "mediaType" in current && current.mediaType !== "ALBUM") {
+      throw badRequest("Forcer la disponibilité depuis la fiche du film ou de la série.");
+    }
     if (["AVAILABLE", "REJECTED"].includes(current.status)) throw conflict("Cette demande est déjà clôturée.");
     if (input.status === "APPROVED" && current.status !== "PENDING") throw conflict("Cette demande a déjà été traitée.");
     if (!await can(identity, "requests.manageAll")) throw badRequest("Accès refusé");

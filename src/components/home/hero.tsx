@@ -1,97 +1,34 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Star } from "lucide-react";
-import type { MediaSummary } from "@/modules/tmdb";
-import type { Availability } from "@/modules/media";
-import { availabilityLabel } from "@/components/media/media-card";
-import { cn } from "@/lib/utils";
+import { ChevronRight } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { RequestButton } from "@/components/media/request-button";
+import { backdropUrl, type MediaSummary } from "@/modules/tmdb";
 
-const BEAM: Record<Availability, string> = {
-  available: "bg-available",
-  missing: "bg-beam",
-  unknown: "bg-muted-foreground/40",
-};
+const flakes = [
+  [7, 9], [18, 30], [28, 62], [35, 18], [42, 78], [47, 42], [54, 6], [60, 90],
+  [63, 24], [67, 55], [72, 75], [76, 35], [81, 11], [85, 69], [91, 28], [95, 51],
+];
 
-export function Hero({
-  item,
-  availability,
-  genreNames,
-  requestLabel,
-}: {
-  item: MediaSummary;
-  availability: Availability;
-  genreNames: string[];
-  requestLabel: string;
+export function Hero({ item, genres, christmas, requestable }: {
+  item: MediaSummary; genres: string[]; christmas: boolean; requestable: boolean;
 }) {
-  return (
-    <section className="relative isolate -mx-4 mb-10 min-h-[68vh] overflow-hidden sm:-mx-6 lg:-mx-8">
-      <Image
-        src={`https://image.tmdb.org/t/p/w1280${item.backdropPath ?? item.posterPath ?? ""}`}
-        alt=""
-        fill
-        priority
-        sizes="100vw"
-        className="object-cover object-top"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[linear-gradient(to_top,var(--background)_2%,rgb(11_10_18/0.72)_45%,rgb(11_10_18/0.25)_100%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[linear-gradient(to_right,var(--background)_0%,rgb(11_10_18/0.55)_45%,transparent_85%)]"
-      />
-
-      <div className="relative flex min-h-[68vh] flex-col justify-end px-4 pb-10 pt-24 sm:px-6 sm:pb-14 lg:px-8">
-        <div className="max-w-2xl space-y-5">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-background/60 px-2.5 py-1 backdrop-blur-sm">
-              <span
-                aria-hidden="true"
-                className={cn("size-1.5 rounded-full", BEAM[availability])}
-              />
-              {availabilityLabel(availability)}
-            </span>
-            {item.year ? <span>{item.year}</span> : null}
-            {genreNames.slice(0, 3).map((genre) => (
-              <span key={genre}>{genre}</span>
-            ))}
-            {item.voteAverage > 0 ? (
-              <span className="inline-flex items-center gap-1">
-                <Star aria-hidden="true" className="size-3.5 fill-pending text-pending" />
-                {item.voteAverage.toFixed(1)}
-                <span className="text-muted-foreground/70">
-                  ({item.voteCount})
-                </span>
-              </span>
-            ) : null}
-          </div>
-
-          <h1 className="font-display text-4xl font-bold leading-[1.02] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-            {item.title}
-          </h1>
-
-          {item.overview ? (
-            <p className="max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              {item.overview}
-            </p>
-          ) : null}
-
-          <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href={`/media/${item.mediaType}/${item.tmdbId}`}
-              className="inline-flex h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_8px_30px_rgb(139_92_246/0.35)] transition-transform duration-200 hover:-translate-y-0.5 hover:bg-primary/90"
-            >
-              {requestLabel}
-            </Link>
-          </div>
-        </div>
+  const visual = backdropUrl(item.backdropPath ?? item.posterPath);
+  const href = `/media/${item.mediaType}/${item.tmdbId}`;
+  return <section className={`portal-hero relative isolate flex min-h-90 items-center overflow-hidden rounded-xl border border-border bg-card sm:min-h-101 ${christmas ? "portal-hero-christmas" : ""}`}>
+    {visual && <Image src={visual} alt="" fill sizes="(max-width: 1023px) 100vw, 75vw" className="object-cover object-center" priority />}
+    <div className="portal-hero-shade absolute inset-0" aria-hidden />
+    {christmas && <div className="hero-snow" aria-hidden="true">
+      {flakes.map(([x, y], i) => <span key={x} style={{ left: `${x}%`, top: `${y}%`, animationDelay: `-${i * 1.37}s`, animationDuration: `${8 + i % 5}s` }} />)}
+    </div>}
+    <div className="relative w-full max-w-[32rem] px-5 py-9 sm:px-10">
+      <p className="mb-2 text-sm font-medium">{["À la une", genres.slice(0, 2).join(", ")].filter(Boolean).join(" · ")}</p>
+      <h1 className="portal-title text-balance">{item.title}</h1>
+      {item.overview && <p className="mt-4 line-clamp-3 max-w-[39ch] text-sm leading-relaxed sm:text-base">{item.overview}</p>}
+      <div className="mt-5 flex flex-wrap items-start gap-2.5">
+        {requestable && <RequestButton mediaType="movie" tmdbId={item.tmdbId} />}
+        <Link href={href} className={buttonVariants({ variant: "outline", size: "lg", className: "portal-hero-button" })}>Voir la fiche <ChevronRight aria-hidden size={15} /></Link>
       </div>
-
-      <span
-        aria-hidden="true"
-        className="absolute inset-x-0 bottom-0 h-px bg-[linear-gradient(90deg,transparent,rgb(139_92_246/0.8),transparent)]"
-      />
-    </section>
-  );
+    </div>
+  </section>;
 }

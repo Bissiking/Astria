@@ -1,6 +1,6 @@
 {
   "name": "astria",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/requests.test.ts tests/sections.test.ts tests/qbittorrent.test.ts tests/jellyfin.test.ts",
+    "test": "node --import tsx --test tests/requests.test.ts tests/sections.test.ts tests/radarr.test.ts tests/jellyfin.test.ts",
     "test:e2e": "playwright test",
     "queue:work": "tsx scripts/queue-worker.ts",
     "queue:once": "tsx scripts/queue-worker.ts --once",

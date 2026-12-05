@@ -35,6 +35,7 @@ model User {
   updatedAt    DateTime @updatedAt
   jellyfinUserId String? @unique
   watchSyncedAt DateTime?
+  christmasMode Boolean @default(false)
 
   roleMappings        RoleMapping[]
   userPermissions     UserPermission[]
@@ -197,6 +198,7 @@ model Request {
 
   @@unique([mediaType, tmdbId, userId, scopeKey, attemptNumber], map: "Request_scope_attempt_key")
   @@index([priority, createdAt])
+  @@index([mediaType, tmdbId])
   @@index([status])
   @@index([userId, createdAt])
 }
@@ -404,6 +406,7 @@ enum IntegrationKind {
   SONARR
   LIDARR
   GOTIFY
+  /// Type historique, conservé pour les anciens journaux d'intégration.
   QBITTORRENT
   ROMM
   FILEBROWSER
@@ -599,4 +602,46 @@ model WatchedItem {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([userId, jellyfinItemId])
   @@index([userId, lastPlayedAt])
+}
+
+/// Dernier instantané complet par périmètre Jellyfin (global ou identifiant lié).
+model JellyfinSnapshot {
+  scope String @id
+  syncedAt DateTime
+  titles JellyfinTitle[]
+}
+
+model JellyfinTitle {
+  scope String
+  key String
+  jellyfinIds String[]
+  /// Saison -> numéros d'épisodes réellement présents.
+  episodes Json
+  /// Saison -> nombre d'épisodes attendu d'après TMDB.
+  expected Json
+  snapshot JellyfinSnapshot @relation(fields: [scope], references: [scope], onDelete: Cascade)
+
+  @@id([scope, key])
+}
+
+/// 0 désigne un film ou une série entière, les autres valeurs une saison.
+model AvailabilityOverride {
+  key String
+  seasonNumber Int
+  createdAt DateTime @default(now())
+
+  @@id([key, seasonNumber])
+}
+
+enum RadarrMovieStatus {
+  DOWNLOADING
+  IMPORTED
+}
+
+/// Dernière observation Radarr, indépendante de l'index Jellyfin et des demandes.
+model RadarrMovieObservation {
+  tmdbId Int               @id
+  status RadarrMovieStatus
+  fileId Int?
+  importedAt DateTime?
 }

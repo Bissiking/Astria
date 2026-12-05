@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requireSession } from "@/modules/auth/session";
 import { activeRequestCount, isVip, requestPolicy } from "@/modules/requests/policy";
 import { ActionForm } from "@/components/action-form";
+import { ChristmasToggle } from "@/components/layout/christmas-toggle";
 import { synchronizeWatch, updateFavorite, linkJellyfin } from "./actions";
 
 export const metadata = { title: "Mon compte" };
@@ -25,7 +26,8 @@ export default async function AccountPage() {
   const stats = [["Demandes au total", count()], ["Approuvées", count(approved)], ["En attente", count(["PENDING"])], ["Refusées", count(["REJECTED"])], ["Disponibles", count(["AVAILABLE"])], ["En erreur", count(["ERROR"])]];
   return <div className="page-shell">
     <h1 className="font-display text-3xl font-bold">Mon compte</h1>
-    <p className="mt-3 break-words text-muted-foreground"><span className={isVip(user.roles, user.isVip) ? "font-semibold text-amber-700 dark:text-[#D4AF37]" : undefined}>{user.name || user.nickname || "Mon profil"}</span>{user.email ? ` · ${user.email}` : ""}{isVip(user.roles, user.isVip) ? " · VIP" : ""}</p>
+    <p className="mt-3 break-words text-muted-foreground"><span className={isVip(user.roles, user.isVip) ? "vip-name" : undefined}>{user.name || user.nickname || "Mon profil"}</span>{user.email ? ` · ${user.email}` : ""}{isVip(user.roles, user.isVip) ? " · VIP" : ""}</p>
+    <div className="mt-3 text-accent-foreground"><ChristmasToggle enabled={user.christmasMode} /></div>
     <section className="settings-section mt-8"><h2 className="font-display text-xl font-semibold">Mes demandes</h2>
       <dl className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-3">{stats.map(([label, value]) => <div key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd></div>)}</dl>
       <p className="text-sm text-muted-foreground">{active} demande(s) en cours · quota {user.requestLimit ?? (isVip(user.roles, user.isVip) ? policy.vipActiveLimit : policy.activeLimit)} (hors permission illimitée).</p>

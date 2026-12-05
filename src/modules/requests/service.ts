@@ -5,9 +5,11 @@ import { toDbMediaType } from "@/lib/media-type";
 import { can, requirePermission, type Identity } from "@/modules/permissions";
 import { mediaDetails, type TvDetails } from "@/modules/tmdb";
 import { musicDetails } from "@/modules/music";
-import { availabilityOf } from "@/modules/media";
+import { availabilityKey, libraryScope, libraryState } from "@/modules/media";
+import { seasonAvailability, titleAvailability } from "@/modules/media/library-state";
+import { lockLibraryRead, lockMediaScope } from "@/modules/media/locks";
 import { audit } from "@/modules/audit";
-import { activeRequestCount, isVip, requestPolicy } from "./policy";
+import { activeRequestCount, isVip, requestPolicy, requestPriority } from "./policy";
 import type { Request } from "@/generated/prisma/client";
 import { notifyRequest } from "@/modules/notifications/gotify";
 import { seriesRequestOptions } from "./series-scope";
@@ -46,18 +48,15 @@ export async function createRequest(identity: Identity, input: CreateRequestInpu
   let scopeKey: string;
   let wanted: number[] = [];
   let seasons: { seasonNumber: number; episodeCount?: number }[] = [];
-  let priority: number;
 
   if (input.mediaType === "album") {
     const details = await musicDetails(input.tmdbId);
-    if (await availabilityOf("album", input.tmdbId) === "available") throw conflict("Cet album est déjà disponible");
     title = details.title;
     originalTitle = details.artist;
     year = details.year;
     posterPath = details.coverLarge ?? details.cover;
     backdropPath = null;
     scopeKey = "album";
-    priority = isVip(user.roles, user.isVip) ? 200 : 100;
   } else {
     const details = await mediaDetails(input.mediaType, input.tmdbId);
     if (input.mediaType === "movie" && (input.allSeasons || input.requestedSeasons.length)) throw badRequest("Un film ne possède pas de saisons");
@@ -65,29 +64,37 @@ export async function createRequest(identity: Identity, input: CreateRequestInpu
     if (input.mediaType === "tv" && !input.allSeasons && input.requestedSeasons.length !== 1) throw badRequest("Choisissez une saison");
     wanted = input.mediaType === "tv" ? (input.allSeasons ? seasons.map((s) => s.seasonNumber) : input.requestedSeasons) : [];
     if (input.mediaType === "tv" && (!wanted.length || wanted.some((n) => !seasons.some((s) => s.seasonNumber === n)))) throw badRequest("Saison introuvable");
-    if (input.mediaType === "movie" && await availabilityOf("movie", input.tmdbId) === "available") throw conflict("Ce film est déjà disponible");
     title = details.title;
     originalTitle = details.originalTitle;
     year = details.year;
     posterPath = details.posterPath;
     backdropPath = details.backdropPath;
     scopeKey = input.mediaType === "movie" ? "film" : input.allSeasons ? "all" : `season:${wanted[0]}`;
-    priority = input.allSeasons ? 10 : isVip(user.roles, user.isVip) ? 200 : 100;
   }
 
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const request = await db.$transaction(async (tx) => {
+        await lockLibraryRead(tx);
+        await lockMediaScope(tx, availabilityKey(input.mediaType, input.tmdbId));
         await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
         const active = await tx.user.findUnique({ where: { id: user.id } });
         if (!active?.isActive) throw new HttpError(403, "INACTIVE", "Compte désactivé");
         if (!unlimited && await activeRequestCount(user.id, tx) >= (active.requestLimit ?? (isVip(active.roles, active.isVip) ? policy.vipActiveLimit : policy.activeLimit))) throw new HttpError(429, "QUOTA", "Quota de demandes en cours atteint. Ajoutez ce contenu à vos favoris.");
-        const existing = await tx.request.findMany({ where: { userId: user.id, mediaType: toDbMediaType(input.mediaType), tmdbId: input.tmdbId } });
+        const library = await libraryState(input.mediaType, input.tmdbId, libraryScope(active.jellyfinUserId), tx);
+        if (input.mediaType !== "tv" && titleAvailability(library, false) === "available") throw conflict("Ce titre est déjà disponible");
+        const existing = await tx.request.findMany({
+          where: { ...(input.mediaType !== "tv" ? { userId: user.id } : {}), mediaType: toDbMediaType(input.mediaType), tmdbId: input.tmdbId },
+          select: { userId: true, status: true, scopeKey: true, requestedSeasons: true, attemptNumber: true },
+        });
         if (input.mediaType !== "tv" && existing.some((r) => r.scopeKey === scopeKey)) throw conflict("Cette demande existe déjà");
-        const options = seriesRequestOptions(seasons, existing);
+        const options = seriesRequestOptions(seasons.map((season) => ({
+          ...season, available: seasonAvailability(library, season.seasonNumber, season.episodeCount ?? 0).available,
+        })), existing);
         const remaining = wanted.filter((n) => options.remaining.some((s) => s.seasonNumber === n));
-        if (input.mediaType === "tv" && (!remaining.length || (input.allSeasons && !options.canRequestAll))) throw conflict("Ces saisons ont déjà été demandées");
-        const attemptNumber = input.mediaType === "tv" ? Math.max(-1, ...existing.filter((r) => r.scopeKey === scopeKey).map((r) => r.attemptNumber)) + 1 : 0;
+        if (input.mediaType === "tv" && (!remaining.length || (input.allSeasons && !options.canRequestAll))) throw conflict("Ces saisons sont déjà demandées ou disponibles");
+        const attemptNumber = input.mediaType === "tv" ? Math.max(-1, ...existing.filter((r) => r.userId === user.id && r.scopeKey === scopeKey).map((r) => r.attemptNumber)) + 1 : 0;
+        const priority = requestPriority(active, input.mediaType === "tv" && scopeKey === "all");
         const status = autoApprove ? "APPROVED" : "PENDING";
         return tx.request.create({ data: {
           userId: user.id, mediaType: toDbMediaType(input.mediaType), tmdbId: input.tmdbId,
