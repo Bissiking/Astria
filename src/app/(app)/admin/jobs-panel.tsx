@@ -43,7 +43,9 @@ export async function JobsPanel({ compact = false }: { compact?: boolean }) {
         || (aion.state === "connected" && [...aion.bySlug.values()].some((job) => ["pending", "queued", "running"].includes(job.status)))}
         monitor={aion.state !== "unconfigured"} />
       <div className="mt-2 space-y-2 text-xs text-muted-foreground">
-        {!aionNodeConfigured() ? <p>Nœud Astria à configurer dans Aion.</p> :
+        {!aionNodeConfigured() ? (
+          <p>Découverte des jobs indisponible. Renseignez <code>AION_NODE_TOKEN</code> (32 caractères minimum) sur le serveur Astria, puis copiez-le dans la clé API du module dans Aion.</p>
+        ) :
           aion.state === "unavailable" ? <p>État de la planification indisponible.</p> :
             aion.state === "unconfigured" ? <p>Planification gérée dans Aion.</p> : null}
         {aion.jobsUrl && <a className="portal-link flex w-fit items-center gap-1.5" href={aion.jobsUrl}>

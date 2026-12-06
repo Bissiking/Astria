@@ -18,6 +18,12 @@ Aion crée les planifications, déclenche les jobs et conserve leurs exécutions
 
 `AION_URL` ajoute un lien vers les jobs dans l’administration Astria. Pour y afficher aussi la programmation, renseigner l’ID numérique du nœud dans `AION_NODE_ID` et une clé d’application Aion dans `AION_STATUS_API_KEY`. Astria utilise cette dernière côté serveur pour lire `GET /api/v1/jobs?node_id=…`. Elle est distincte du jeton du nœud et du jeton de push. Le journal Astria et le dernier index valide restent visibles lorsque la lecture de la planification échoue.
 
+### Nœud dégradé et aucun job
+
+Dans les réglages du nœud, renseigner l’origine d’Astria (par exemple `https://astria.mhemery.fr`) dans **URL de l’API du module** et `/health` dans **Endpoint de santé**. La carte Aion affiche les deux champs ensemble.
+
+`GET /health` vérifie la santé d’Astria sans authentification. Pour découvrir les jobs, Aion doit aussi recevoir `200` sur `GET /api/aion/manifest` et `GET /api/aion/jobs` avec le jeton du nœud. En cas de `401`, vérifier que `AION_NODE_TOKEN` est chargé dans le processus Astria de l’instance visée et que sa valeur correspond au champ **Clé API du module**. Redémarrer Astria après modification de son environnement, puis cliquer sur **Sync jobs** dans Aion. Une synchronisation réussie découvre quatre jobs, dont la simulation. Les deux intégrations Jellyfin et Radarr déterminent si leurs jobs sont actifs.
+
 ## Index Jellyfin
 
 - Le worker parcourt toutes les pages en lecture seule. Il rapproche les films et séries par identifiant TMDB et les albums par identifiant Deezer. Pour les épisodes, il utilise le parent et les numéros de saison et d’épisode Jellyfin. Il ignore les entrées virtuelles et déduplique les versions et les épisodes.
