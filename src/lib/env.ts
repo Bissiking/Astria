@@ -53,6 +53,7 @@ const schema = z.object({
   ROMM_API_KEY: z.string().optional().default(""),
   FILEBROWSER_URL: z.string().optional().default(""),
   FILEBROWSER_API_KEY: z.string().optional().default(""),
+  ASTRIA_LSD_TOKEN: z.string().optional().default(""),
   QUEUE_CRON_SECRET: z.string().optional().default(""),
   AION_NODE_TOKEN: z.string().optional().default(""),
   AION_URL: z.string().optional().default(""),
