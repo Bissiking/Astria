@@ -40,7 +40,7 @@ export default async function HomePage() {
   const recentTitles = recent.map((request) => ({
     mediaType: request.mediaType === "MOVIE" ? "movie" as const : "tv" as const, tmdbId: request.tmdbId,
   }));
-  const states = await mediaStates([...trends, ...recentTitles, ...(feature ? [feature] : [])], userId, libraryScope(user.jellyfinUserId));
+  const states = await mediaStates([...trends, ...recentTitles, ...(feature ? [feature] : [])], libraryScope(user.jellyfinUserId));
   const heroState = feature && states[`${feature.mediaType}:${feature.tmdbId}`];
   // Un film déjà demandé reste visible dans le suivi, quel que soit son statut.
   const movieRequest = feature?.mediaType === "movie" && await db.request.count({ where: { userId, mediaType: "MOVIE", tmdbId: feature.tmdbId } });
@@ -52,7 +52,8 @@ export default async function HomePage() {
     </div>}
     <div className="portal-columns">
       {feature ? <Hero item={feature} genres={feature.genreIds.flatMap((id) => genres[feature.mediaType].get(id) ?? [])}
-        christmas={user.christmasMode} requestable={feature.mediaType === "movie" && canRequest && !movieRequest && heroState?.availability !== "available"} /> :
+        christmas={user.christmasMode} pending={feature.mediaType === "movie" && heroState?.requested && heroState.availability !== "available"}
+        requestable={feature.mediaType === "movie" && canRequest && !movieRequest && heroState?.availability !== "available"} /> :
         <section className="flex min-h-60 flex-col justify-center gap-3 rounded-xl border border-border bg-card px-6 py-10 sm:px-10">
           <h1 className="portal-title">Accueil</h1>
           <p className="text-muted-foreground">Le catalogue est indisponible pour le moment.</p>

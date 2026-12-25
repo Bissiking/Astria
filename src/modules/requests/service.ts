@@ -9,7 +9,7 @@ import { availabilityKey, libraryScope, libraryState } from "@/modules/media";
 import { seasonAvailability, titleAvailability } from "@/modules/media/library-state";
 import { lockLibraryRead, lockMediaScope } from "@/modules/media/locks";
 import { audit } from "@/modules/audit";
-import { activeRequestCount, isVip, requestPolicy, requestPriority } from "./policy";
+import { activeRequestCount, movieRequestWhere, isVip, requestPolicy, requestPriority } from "./policy";
 import type { Request } from "@/generated/prisma/client";
 import { notifyRequest } from "@/modules/notifications/gotify";
 import { seriesRequestOptions } from "./series-scope";
@@ -84,10 +84,11 @@ export async function createRequest(identity: Identity, input: CreateRequestInpu
         const library = await libraryState(input.mediaType, input.tmdbId, libraryScope(active.jellyfinUserId), tx);
         if (input.mediaType !== "tv" && titleAvailability(library, false) === "available") throw conflict("Ce titre est déjà disponible");
         const existing = await tx.request.findMany({
-          where: { ...(input.mediaType !== "tv" ? { userId: user.id } : {}), mediaType: toDbMediaType(input.mediaType), tmdbId: input.tmdbId },
+          where: { ...(input.mediaType === "movie" ? movieRequestWhere(user.id) : input.mediaType === "album" ? { userId: user.id } : {}), mediaType: toDbMediaType(input.mediaType), tmdbId: input.tmdbId },
           select: { userId: true, status: true, scopeKey: true, requestedSeasons: true, attemptNumber: true },
         });
-        if (input.mediaType !== "tv" && existing.some((r) => r.scopeKey === scopeKey)) throw conflict("Cette demande existe déjà");
+        if (input.mediaType === "movie" && existing.length) throw conflict("Ce film a déjà été demandé");
+        if (input.mediaType === "album" && existing.some((r) => r.scopeKey === scopeKey)) throw conflict("Cette demande existe déjà");
         const options = seriesRequestOptions(seasons.map((season) => ({
           ...season, available: seasonAvailability(library, season.seasonNumber, season.episodeCount ?? 0).available,
         })), existing);

@@ -11,6 +11,10 @@ export const policySchema = z.object({
 export type RequestPolicy = z.infer<typeof policySchema>;
 export const CLOSED_STATUSES = ["AVAILABLE", "REJECTED"] as const;
 export const activeWhere = { status: { notIn: [...CLOSED_STATUSES] } } satisfies Prisma.RequestWhereInput;
+// Le suivi personnel inclut les demandes clôturées. Seules les demandes
+// actives d’autres comptes empêchent une nouvelle demande de film.
+export const movieRequestWhere = (userId: string) => ({ OR: [{ userId }, activeWhere] });
+
 /**
  * VIP : rôle Kyros `vip` ou `astria:vip` (les rôles Astria sont namespacés),
  * ou override individuel `User.isVip` posé depuis l'administration.

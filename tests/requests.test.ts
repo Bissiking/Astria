@@ -294,3 +294,27 @@ test("la demande des saisons restantes exclut les saisons disponibles et déjà 
   await series(owner.identity, 2, 999140);
   assert.deepEqual((await series(owner.identity, 0, 999140, true)).requestedSeasons, [3]);
 });
+
+test("un seul compte peut demander un film à la fois et le catalogue partage son état", async () => {
+  const { mediaStates } = await import("../src/modules/media/catalog");
+  const accounts = [await user(), await user()];
+  const film = { mediaType: "movie", tmdbId: 999150 } as const;
+  const submit = async (account: typeof accounts[number]) => {
+    const { request } = await createRequest(account.identity, { ...film, requestedSeasons: [], allSeasons: false });
+    requestIds.push(request.id);
+    return request;
+  };
+  const results = await Promise.allSettled(accounts.map(submit));
+  assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+  assert.equal(results.find((result) => result.status === "rejected")?.reason.status, 409);
+  const rows = await db.request.findMany({ where: { tmdbId: film.tmdbId } });
+  assert.equal(rows.length, 1);
+  const other = accounts.find((account) => account.id !== rows[0].userId)!;
+  const requested = async () => (await mediaStates([film], "global"))["movie:999150"].requested;
+  assert.equal(await requested(), true);
+  await db.request.update({ where: { id: rows[0].id }, data: { status: "ERROR" } });
+  await assert.rejects(submit(other), { status: 409 });
+  await db.request.update({ where: { id: rows[0].id }, data: { status: "REJECTED" } });
+  assert.equal(await requested(), false);
+  assert.equal((await submit(other)).userId, other.id);
+});

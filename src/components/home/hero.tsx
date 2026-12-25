@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { PendingMovieButton } from "@/components/media/pending-movie";
 import { RequestButton } from "@/components/media/request-button";
 import { backdropUrl, type MediaSummary } from "@/modules/tmdb";
 
@@ -10,8 +11,8 @@ const flakes = [
   [63, 24], [67, 55], [72, 75], [76, 35], [81, 11], [85, 69], [91, 28], [95, 51],
 ];
 
-export function Hero({ item, genres, christmas, requestable }: {
-  item: MediaSummary; genres: string[]; christmas: boolean; requestable: boolean;
+export function Hero({ item, genres, christmas, pending, requestable }: {
+  item: MediaSummary; genres: string[]; christmas: boolean; pending: boolean; requestable: boolean;
 }) {
   const visual = backdropUrl(item.backdropPath ?? item.posterPath);
   const href = `/media/${item.mediaType}/${item.tmdbId}`;
@@ -26,7 +27,7 @@ export function Hero({ item, genres, christmas, requestable }: {
       <h1 className="portal-title text-balance">{item.title}</h1>
       {item.overview && <p className="mt-4 line-clamp-3 max-w-[39ch] text-sm leading-relaxed sm:text-base">{item.overview}</p>}
       <div className="mt-5 flex flex-wrap items-start gap-2.5">
-        {requestable && <RequestButton mediaType="movie" tmdbId={item.tmdbId} />}
+        {pending ? <PendingMovieButton /> : requestable && <RequestButton mediaType="movie" tmdbId={item.tmdbId} />}
         <Link href={href} className={buttonVariants({ variant: "outline", size: "lg", className: "portal-hero-button" })}>Voir la fiche <ChevronRight aria-hidden size={15} /></Link>
       </div>
     </div>

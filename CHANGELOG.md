@@ -1,3 +1,8 @@
+## 0.4.2
+
+- Les affiches et le bouton indiquent « Demande en cours » dès qu’un compte a demandé le film. Le suivi détaillé reste personnel.
+- Deux demandes simultanées pour le même film ne créent plus de doublon entre comptes.
+
 ## 0.3.0
 
 - Demandes de séries : saisons couvertes exclues, demandes globales en cours protégées, nouvelle tentative après refus avec historique conservé.

@@ -15,7 +15,7 @@ export async function CatalogScreen({ type, searchParams }: {
   const parsed = catalogFilters.safeParse(query);
   const filters = parsed.success ? parsed.data : catalogFilters.parse({});
   const [first, genres] = await Promise.allSettled([
-    getCatalogPage(type, filters, 1, session.user.id, scope),
+    getCatalogPage(type, filters, 1, scope),
     allGenres(type),
   ]);
   const initial: CatalogPage | null = first.status === "fulfilled" ? first.value : null;

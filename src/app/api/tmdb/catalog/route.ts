@@ -18,12 +18,12 @@ export async function GET(request: NextRequest) {
     const parsed = querySchema.safeParse(Object.fromEntries(request.nextUrl.searchParams));
     if (!parsed.success) return errorResponse(parsed.error);
     const { type, page, ids, ...filters } = parsed.data;
-    const user = await db.user.findUniqueOrThrow({ where: { subject: identity.subject }, select: { id: true, jellyfinUserId: true } });
+    const user = await db.user.findUniqueOrThrow({ where: { subject: identity.subject }, select: { jellyfinUserId: true } });
     const scope = libraryScope(user.jellyfinUserId);
     if (ids) {
       const items = ids.split(",").map(Number).filter((id) => id <= 2_147_483_647).map((tmdbId) => ({ mediaType: type, tmdbId }));
-      return NextResponse.json({ states: await mediaStates(items, user.id, scope) }, { headers: { "Cache-Control": "private, no-store" } });
+      return NextResponse.json({ states: await mediaStates(items, scope) }, { headers: { "Cache-Control": "private, no-store" } });
     }
-    return NextResponse.json(await getCatalogPage(type, filters, page, user.id, scope), { headers: { "Cache-Control": "private, no-store" } });
+    return NextResponse.json(await getCatalogPage(type, filters, page, scope), { headers: { "Cache-Control": "private, no-store" } });
   });
 }

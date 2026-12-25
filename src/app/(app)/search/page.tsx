@@ -39,7 +39,7 @@ export default async function SearchPage({
   }
 
   const items = result?.items ?? [];
-  const states = await mediaStates(items, session.user.id, await scopeForSubject(session.user.sub));
+  const states = await mediaStates(items, await scopeForSubject(session.user.sub));
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 pb-20 pt-8 sm:px-6 lg:px-8">

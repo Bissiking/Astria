@@ -11,6 +11,8 @@ import { TmdbError, backdropUrl, mediaDetails, posterUrl, profileUrl, type TvDet
 import { availabilityKey, libraryState, scopeForSubject } from "@/modules/media";
 import { movieProgressById } from "@/modules/media/movie-progress";
 import { titleAvailability } from "@/modules/media/library-state";
+import { PendingMovieButton, PendingMoviePoster } from "@/components/media/pending-movie";
+import { movieRequestWhere, CLOSED_STATUSES } from "@/modules/requests/policy";
 import { RequestButton } from "@/components/media/request-button";
 import { RequestStatusBadge } from "@/components/requests/status-badge";
 import { FavoriteButton } from "@/components/requests/favorite-button";
@@ -51,9 +53,9 @@ export default async function MediaPage({ params, searchParams }: { params: Prom
     }),
     libraryState(type, tmdbId, scope),
     db.request.findMany({
-      where: { mediaType: toDbMediaType(type), tmdbId, ...(type === "movie" ? { userId: session.user.id } : {}) },
+      where: { mediaType: toDbMediaType(type), tmdbId, ...(type === "movie" ? movieRequestWhere(session.user.id) : {}) },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      select: { status: true, scopeKey: true, requestedSeasons: true },
+      select: { userId: true, status: true, scopeKey: true, requestedSeasons: true },
     }),
     db.favorite.findMany({ where: { userId: session.user.id, mediaType: type, externalId: tmdbId }, select: { scopeKey: true } }),
     can(identity, "admin"), can(identity, type === "tv" ? "request.series" : "request.movie"),
@@ -64,7 +66,8 @@ export default async function MediaPage({ params, searchParams }: { params: Prom
   const progress = type === "movie" && availability !== "available"
     ? (await movieProgressById([tmdbId], scope, new Map([[availabilityKey("movie", tmdbId), availability]]))).get(tmdbId)
     : undefined;
-  const latest = requests[0];
+  const latest = requests.find((request) => request.userId === session.user.id);
+  const pending = !tv && availability !== "available" && requests.some((request) => !CLOSED_STATUSES.some((status) => status === request.status));
   const saved = favorites.map((favorite) => favorite.scopeKey);
   const poster = posterUrl(details.posterPath);
   const backdrop = backdropUrl(details.backdropPath);
@@ -84,6 +87,7 @@ export default async function MediaPage({ params, searchParams }: { params: Prom
       <div className="relative grid items-center gap-4 px-4 py-6 sm:grid-cols-[minmax(110px,164px)_1fr] sm:gap-7 sm:px-7 sm:py-9">
         {poster && <div className="relative aspect-[2/3] w-24 overflow-hidden rounded-lg border border-white/15 sm:w-full">
           <Image src={poster} alt="" fill sizes="(max-width: 639px) 96px, 164px" priority className="object-cover" />
+          {pending && <PendingMoviePoster />}
         </div>}
         <div className={poster ? "min-w-0" : "min-w-0 sm:col-span-2"}>
           {meta && <p className="mb-2 text-sm font-medium">{meta}</p>}
@@ -102,7 +106,7 @@ export default async function MediaPage({ params, searchParams }: { params: Prom
             {tv ? <Link href="#saisons" className={buttonVariants({ size: "lg", className: "portal-hero-button" })}><ChevronDown size={16} aria-hidden /> Voir les saisons</Link> :
               availability === "available" ? <span className="flex min-h-11 items-center gap-2 rounded-lg border border-available/35 bg-available/10 px-3 text-sm font-semibold text-available">
                 <Check size={16} aria-hidden />{library.forced.length ? "Disponibilité forcée" : "Sur Jellyfin"}
-              </span> : latest ? <RequestStatusBadge status={latest.status} movieProgress={progress} className="min-h-11 px-3 text-sm" /> :
+              </span> : pending ? <PendingMovieButton /> : latest ? <RequestStatusBadge status={latest.status} movieProgress={progress} className="min-h-11 px-3 text-sm" /> :
                 requestAllowed && <RequestButton mediaType={type} tmdbId={tmdbId} />}
             <FavoriteButton mediaType={type} externalId={tmdbId} scopeKey={tv ? "all" : "film"} saved={saved.includes(tv ? "all" : "film")} />
           </div>

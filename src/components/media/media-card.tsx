@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Bell, Check } from "lucide-react";
 import type { MediaSummary } from "@/modules/tmdb";
 import type { Availability } from "@/modules/media/library-state";
+import { PendingMoviePoster } from "./pending-movie";
 import { cn } from "@/lib/utils";
 import { movieProgressLabel, type MovieProgress } from "@/lib/movie-progress";
 
@@ -36,9 +37,10 @@ export function MediaCard({ item, availability, requested = false, movieProgress
           sizes="(max-width: 640px) 48vw, (max-width: 1023px) 30vw, 210px"
           className="object-cover" priority={priority} /> :
           <div className="flex h-full items-end bg-linear-to-b from-accent to-card p-3 font-display text-lg font-semibold">{item.title}</div>}
+        {pending && item.mediaType === "movie" && <PendingMoviePoster />}
         <div className="absolute right-2 top-2 flex gap-1">
           {available && <span aria-hidden className="poster-status text-available"><Check size={15} /></span>}
-          {pending && <span aria-hidden className="poster-status text-pending"><Bell size={14} /></span>}
+          {pending && item.mediaType === "tv" && <span aria-hidden className="poster-status text-pending"><Bell size={14} /></span>}
         </div>
         {available || pending ? <div aria-hidden className="absolute inset-x-0 bottom-0 flex h-[3px] bg-border">
           {available && <span className={cn("bg-available", availability === "partial" ? "w-2/3" : "w-full")} />}
@@ -50,7 +52,7 @@ export function MediaCard({ item, availability, requested = false, movieProgress
       {availability === "partial" ? <p className="mt-0.5 text-xs text-available">Partiellement disponible</p> :
         !movieProgress && <span className="sr-only">{availabilityLabel(availability)}</span>}
       {movieProgress && <p className="mt-0.5 text-xs text-pending">{movieProgressLabel(movieProgress)}</p>}
-      {pending && <span className="sr-only">Demandé</span>}
+      {pending && item.mediaType === "tv" && <span className="sr-only">Demandé</span>}
     </Link>
   );
 }
