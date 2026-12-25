@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { integrationConfigured } from "@/lib/env";
 import type { Prisma } from "@/generated/prisma/client";
 import { jellyfinConfigured } from "@/modules/jellyfin/client";
+import { syncLinkedAccounts } from "@/modules/jellyfin/watch";
 import { syncJellyfinLibrary } from "@/modules/jellyfin/sync";
 import { syncRadarrMovies } from "@/modules/integrations/radarr";
 
@@ -13,6 +14,7 @@ const locks = {
   AION_JELLYFIN: 1,
   AION_CLEANUP: 2,
   AION_RADARR: 3,
+  AION_WATCH: 4,
 } as const;
 
 export type AionJob = keyof typeof locks;
@@ -22,7 +24,7 @@ async function jobLock(tx: Prisma.TransactionClient, kind: AionJob) {
 }
 
 export function aionJobEnabled(kind: AionJob) {
-  if (kind === "AION_JELLYFIN") return jellyfinConfigured();
+  if (kind === "AION_JELLYFIN" || kind === "AION_WATCH") return jellyfinConfigured();
   if (kind === "AION_RADARR") return integrationConfigured("radarr");
   return true;
 }
@@ -63,6 +65,7 @@ export async function executeAionJob(kind: AionJob, dryRun = false) {
   try {
     const result = kind === "AION_JELLYFIN"
       ? await syncJellyfinLibrary({ taskId: task.id })
+      : kind === "AION_WATCH" ? await syncLinkedAccounts(task.id)
       : kind === "AION_RADARR" ? await syncRadarrMovies(task.id)
       : await db.$transaction(async (tx) => {
         await jobLock(tx, kind);

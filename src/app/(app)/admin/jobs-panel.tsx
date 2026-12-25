@@ -11,6 +11,7 @@ const day = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeZone });
 const time = new Intl.DateTimeFormat("fr-FR", { timeStyle: "short", timeZone });
 const labels = { PENDING: "En attente", RUNNING: "En cours", DONE: "Terminé", FAILED: "Échec", CANCELLED: "Annulé" } as const;
 const errors: Record<string, string> = {
+  WATCH_INCOMPLETE: "Certaines lectures n’ont pas pu être actualisées. Les données précédentes de ces comptes sont conservées.",
   JELLYFIN_INCOMPLETE: "Jellyfin a renvoyé un inventaire incomplet.",
   JELLYFIN_UNAVAILABLE: "Jellyfin est indisponible.",
   JELLYFIN_TIMEOUT: "Jellyfin n’a pas répondu à temps.",
@@ -57,15 +58,16 @@ export async function JobsPanel({ compact = false }: { compact?: boolean }) {
           const remote = aion.state === "connected" ? aion.bySlug.get(slug) : undefined;
           const latest = runs.find((run) => run.lockedAt);
           const executedAt = latest?.lockedAt ? latest.createdAt : undefined;
-          const result = latest?.payload as { titles?: number; episodes?: number; scopes?: number; completed?: number; dryRun?: boolean; runs?: number; leases?: number; imported?: number; downloading?: number; missing?: number } | undefined;
+          const result = latest?.payload as { synced?: number; skipped?: number; failed?: number; titles?: number; episodes?: number; scopes?: number; completed?: number; dryRun?: boolean; runs?: number; leases?: number; imported?: number; downloading?: number; missing?: number } | undefined;
           const isJellyfin = kind === "AION_JELLYFIN";
+          const isWatch = kind === "AION_WATCH";
           const isRadarr = kind === "AION_RADARR";
           const isCleanup = kind === "AION_CLEANUP";
           const configured = aionJobEnabled(kind);
           const state = latest?.status === "RUNNING" || remote?.status === "running" ? "RUNNING" :
             remote?.status === "pending" || remote?.status === "queued" ? "PENDING" : latest?.status;
           const StatusIcon = state === "DONE" ? Check : state === "FAILED" ? CircleAlert : Clock3;
-          const status = !configured ? `${isJellyfin ? "Jellyfin" : "Radarr"} à configurer` :
+          const status = !configured ? `${isJellyfin || isWatch ? "Jellyfin" : "Radarr"} à configurer` :
             state === "DONE" && !isCleanup ? "Synchronisé" : state ? labels[state] : "Aucune exécution";
           const color = !configured ? "text-muted-foreground" : state === "FAILED" ? "text-failure" : state === "DONE" ? "text-available" :
             state === "RUNNING" || state === "PENDING" ? "text-pending" : "text-muted-foreground";
@@ -73,7 +75,7 @@ export async function JobsPanel({ compact = false }: { compact?: boolean }) {
           const nextRun = scheduled && remote.next_run_at && remote.next_run_at > new Date() ? remote.next_run_at : null;
 
           return (
-            <section key={kind} id={isJellyfin ? "index-jellyfin" : isRadarr ? "suivi-radarr" : "nettoyage"} className={compact ? "space-y-2 py-4 last:pb-0" : "portal-panel space-y-3 scroll-mt-24"}>
+            <section key={kind} id={isWatch ? "lectures-jellyfin" : isJellyfin ? "index-jellyfin" : isRadarr ? "suivi-radarr" : "nettoyage"} className={compact ? "space-y-2 py-4 last:pb-0" : "portal-panel space-y-3 scroll-mt-24"}>
               <h3 className="font-semibold">{name}</h3>
               {(!compact || !isCleanup || state !== "DONE") && (
                 <p className={`flex items-center gap-1.5 text-xs font-medium ${color}`}>
@@ -93,9 +95,10 @@ export async function JobsPanel({ compact = false }: { compact?: boolean }) {
                 <p className="text-xs text-muted-foreground">Dernier index valide <JobTime value={snapshot.syncedAt} /></p>
               )}
               {latest?.lastError && <p className="break-words text-xs text-failure">{errors[latest.lastError] ?? latest.lastError}</p>}
-              {!compact && state === "DONE" && result && (
+              {!compact && (state === "DONE" || (isWatch && Boolean(result?.failed))) && result && (
                 <p className="text-sm leading-relaxed text-muted-foreground">
-                  {isJellyfin ? `${result.titles} titres, ${result.episodes} épisodes, ${result.scopes} périmètre(s), ${result.completed} demande(s) terminée(s).` :
+                  {isWatch ? `${result.synced} comptes actualisés · ${result.skipped} déjà à jour · ${result.failed} en échec` :
+                    isJellyfin ? `${result.titles} titres, ${result.episodes} épisodes, ${result.scopes} périmètre(s), ${result.completed} demande(s) terminée(s).` :
                     isRadarr ? `${result.titles} films examinés · ${result.imported} importés, ${result.downloading} en téléchargement et ${result.missing} sans fichier ni téléchargement actif.` :
                     `${result.dryRun ? "Simulation" : "Nettoyage"} · ${result.runs} exécution(s) et ${result.leases} bail(s) ${result.dryRun ? "éligibles" : "supprimés"}.`}
                 </p>

@@ -106,6 +106,6 @@ export async function linkJellyfin(_previous: ActionState, form: FormData): Prom
     if (!hits.length) throw badRequest(input.jellyfinName ? "Aucun compte Jellyfin ne correspond à ce nom." : "Aucun compte Jellyfin ne correspond à votre profil Kyros ; saisissez votre nom de compte Jellyfin.");
     await linkJellyfinUser(user.id, hits[0]);
     revalidatePath("/account");
-    return { message: `Compte Jellyfin relié : ${hits[0].Name}. Lancez ensuite la synchronisation.` };
+    return { message: `Compte Jellyfin relié : ${hits[0].Name}. Vous pouvez déjà actualiser vos lectures.` };
   } catch (error) { return actionError(error); }
 }

@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Inbox } from "lucide-react";
-import { db } from "@/lib/db";
+import { requestHistory, pageSize } from "@/modules/requests/history";
 import { toRouteMediaType } from "@/lib/media-type";
 import { isSectionEnabled } from "@/lib/sections";
 import { requireSession } from "@/modules/auth/session";
@@ -21,16 +21,11 @@ const DATE_FORMAT = new Intl.DateTimeFormat("fr-FR", {
   timeZone: "Europe/Paris",
 });
 
-export default async function RequestsPage() {
+export default async function RequestsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const t = getDictionary();
   const session = await requireSession();
 
-  const mediaRequests = await db.request.findMany({
-    where: { userId: session.user.id },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-  });
-  const gameRequests = await db.gameRequest.findMany({ where: { userId: session.user.id }, orderBy: { createdAt: "desc" }, take: 100 });
+  const { total, page, pages, rows, mediaRequests, gameRequests } = await requestHistory(session.user.id, (await searchParams).page);
   const movieProgress = await movieProgressById(
     mediaRequests.filter((request) => request.mediaType === "MOVIE").map((request) => request.tmdbId),
     await scopeForSubject(session.user.sub),
@@ -38,7 +33,7 @@ export default async function RequestsPage() {
   // Sections Jeux et Musique coupées en production : leurs demandes restent
   // visibles dans le suivi, mais rendues sans lien mort.
   const gamesHref = isSectionEnabled("games") ? "/games" : null;
-  const requests = [...mediaRequests.map((r) => {
+  const media = mediaRequests.map((r) => {
     const isAlbum = r.mediaType === "ALBUM";
     const href = isAlbum
       ? (isSectionEnabled("music") ? `/music/${r.tmdbId}` : null)
@@ -47,14 +42,16 @@ export default async function RequestsPage() {
       ? r.scopeKey === "all" ? "Toutes les saisons" : `Saison ${r.requestedSeasons.join(", ")}`
       : isAlbum ? "Album" : "Film";
     return { ...r, href, scope, isAlbum, movieProgress: r.mediaType === "MOVIE" ? movieProgress.get(r.tmdbId) : undefined };
-  }), ...gameRequests.map((r) => ({ ...r, href: gamesHref, posterPath: null, year: null, scope: `Jeu · ${r.platformName}`, isAlbum: false, movieProgress: undefined }))].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  });
+  const games = gameRequests.map((r) => ({ ...r, href: gamesHref, posterPath: null, year: null, scope: `Jeu · ${r.platformName}`, isAlbum: false, movieProgress: undefined }));
+  const requests = rows.map(({ game, id }) => (game ? games : media).find((request) => request.id === id)!);
 
   return (
-    <div className="mx-auto max-w-[1600px] px-4 pb-20 pt-8 sm:px-6 lg:px-8">
+    <div className="page-shell pb-20">
       <div className="mb-6 space-y-1">
         <h1 className="font-display text-2xl font-semibold tracking-tight">{t.nav.requests}</h1>
         <p className="text-sm text-muted-foreground">
-          {requests.length} demande{requests.length > 1 ? "s" : ""}
+          {pages > 1 && `${(page - 1) * pageSize + 1}–${(page - 1) * pageSize + requests.length} sur `}{total} demande{total > 1 ? "s" : ""}
         </p>
       </div>
 
@@ -103,7 +100,7 @@ export default async function RequestsPage() {
               </>
             );
             return (
-              <li key={request.id}>
+              <li key={`${request.scope}-${request.id}`}>
                 {request.href ? (
                   <Link href={request.href} className={className}>{row}</Link>
                 ) : (
@@ -114,6 +111,11 @@ export default async function RequestsPage() {
           })}
         </ul>
       )}
+      {pages > 1 && <nav aria-label="Pages des demandes" className="mt-5 flex items-center justify-between gap-2 text-sm">
+        {page > 1 ? <Link className="portal-control" href={`/requests?page=${page - 1}`}>Précédente</Link> : <span />}
+        <span className="tabular-nums text-muted-foreground">{page} / {pages}</span>
+        {page < pages ? <Link className="portal-control" href={`/requests?page=${page + 1}`}>Suivante</Link> : <span />}
+      </nav>}
     </div>
   );
 }

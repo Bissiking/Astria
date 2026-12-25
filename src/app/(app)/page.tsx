@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight, Snowflake } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { db } from "@/lib/db";
 import { toRouteMediaType } from "@/lib/media-type";
 import { requireSession } from "@/modules/auth/session";
@@ -12,7 +12,6 @@ import { Hero } from "@/components/home/hero";
 import { MediaCard } from "@/components/media/media-card";
 import { CatalogAttribution } from "@/components/media/catalog-attribution";
 import { RequestStatusBadge } from "@/components/requests/status-badge";
-import { ChristmasToggle } from "@/components/layout/christmas-toggle";
 
 export const metadata = { title: "Accueil" };
 
@@ -46,10 +45,6 @@ export default async function HomePage() {
   const movieRequest = feature?.mediaType === "movie" && await db.request.count({ where: { userId, mediaType: "MOVIE", tmdbId: feature.tmdbId } });
 
   return <div className="portal-shell pb-8 pt-6 sm:pt-8">
-    {user.christmasMode && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-pending/25 bg-pending/5 px-3 text-sm text-pending">
-      <span className="inline-flex items-center gap-2 font-semibold"><Snowflake size={15} aria-hidden /> Mode Noël</span>
-      <ChristmasToggle enabled banner />
-    </div>}
     <div className="portal-columns">
       {feature ? <Hero item={feature} genres={feature.genreIds.flatMap((id) => genres[feature.mediaType].get(id) ?? [])}
         christmas={user.christmasMode} pending={feature.mediaType === "movie" && heroState?.requested && heroState.availability !== "available"}
@@ -89,7 +84,6 @@ export default async function HomePage() {
           movieProgress={states[key]?.movieProgress} genre={genres[item.mediaType].get(item.genreIds[0])} className="w-full" />;
       })}</div> : <p className="text-sm text-muted-foreground">Aucune tendance à afficher pour le moment.</p>}
     </section>
-    {!user.christmasMode && <div className="mt-7 flex justify-end border-t border-border pt-2 text-muted-foreground"><ChristmasToggle enabled={false} /></div>}
     <CatalogAttribution />
   </div>;
 }

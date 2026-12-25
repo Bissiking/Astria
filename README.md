@@ -63,7 +63,7 @@ Chaque passage tente au plus 5 promotions. Un bail PostgreSQL de 10 minutes emp�
 | Service | Configuration serveur | Fonction livrée |
 | --- | --- | --- |
 | TMDB | `TMDB_API_KEY` | Catalogue et métadonnées vérifiées côté serveur |
-| Jellyfin | `JELLYFIN_URL`, `JELLYFIN_API_KEY` | Index de disponibilité Aion et synchronisation manuelle des lectures |
+| Jellyfin | `JELLYFIN_URL`, `JELLYFIN_API_KEY` | Index de disponibilité et lectures via Aion, actualisation manuelle du profil |
 | Radarr | `RADARR_URL`, `RADARR_API_KEY` | Envoi d’un film approuvé, suivi des téléchargements et des imports |
 | Sonarr | `SONARR_URL`, `SONARR_API_KEY` | Test, profils et dossiers vérifiés, envoi des seules saisons demandées |
 | Lidarr | `LIDARR_URL`, `LIDARR_API_KEY` | Test, profils et dossiers vérifiés, envoi d’un album approuvé |
@@ -82,7 +82,7 @@ Astria confirme la disponibilité et clôture le périmètre observé quand Aion
 
 ## Mon compte et lectures
 
-Compteurs exacts de demandes (films, saisons, albums et jeux), approuvées, en attente, refusées, disponibles et en erreur. Liste de suivi des 100 dernières demandes de chaque catégorie.
+Le profil regroupe le réglage du thème Noël, le quota effectif, la répartition des demandes par état et la file automatique des favoris. Le suivi affiche dix demandes par page, tous types confondus. Le job [jellyfin-watch](DOCS/AION.md#lectures-jellyfin) actualise les lectures des comptes actifs reliés une fois planifié dans Aion.
 
 L’association Jellyfin se résout côté serveur à partir de l’identité Kyros (nom d’affichage, puis identifiant) : aucun identifiant à saisir, et la liste des comptes Jellyfin ne quitte jamais le serveur. Si l’association automatique est introuvable ou ambiguë, le propriétaire saisit son nom de compte Jellyfin exact, vérifié au moment de la liaison. Une association ne peut appartenir qu’à un seul compte Astria. Sa modification efface l’ancien instantané de lecture. Le propriétaire peut ensuite synchroniser ses films vus, épisodes vus, séries commencées et séries marquées vues, avec date de dernière lecture et compteur quand Jellyfin les fournit ; chaque synchronisation n’interroge que son propre compte.
 

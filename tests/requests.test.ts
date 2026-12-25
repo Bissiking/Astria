@@ -318,3 +318,22 @@ test("un seul compte peut demander un film à la fois et le catalogue partage so
   assert.equal(await requested(), false);
   assert.equal((await submit(other)).userId, other.id);
 });
+
+test("la pagination mélange jeux et films à date égale et dépasse les 100 derniers films", async () => {
+  const { requestHistory } = await import("../src/modules/requests/history");
+  const owner = await user();
+  const common = { userId: owner.id, createdAt: new Date(), title: "Test" };
+  await db.request.createMany({ data: Array.from({ length: 101 }, (_, i) => ({
+    ...common, id: `film-${i}`, tmdbId: i + 1, mediaType: "MOVIE" as const, scopeKey: "film",
+  })) });
+  await db.gameRequest.create({ data: { ...common, id: "jeu", platformName: "Test", normalizedTitle: "test", platformId: 1 } });
+  const first = await requestHistory(owner.id, "-1");
+  assert.equal(first.total, 102);
+  assert.equal(first.rows[0].game, true);
+  assert.equal(first.rows.length, 10);
+  const second = await requestHistory(owner.id, "2");
+  assert.equal(new Set([...first.rows, ...second.rows].map((r) => r.id)).size, 20);
+  const last = await requestHistory(owner.id, "999");
+  assert.equal(last.page, 11);
+  assert.equal(last.rows.length, 2);
+});

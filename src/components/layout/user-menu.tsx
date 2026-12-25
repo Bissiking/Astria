@@ -48,7 +48,10 @@ export function UserMenu({
             {initials(user.name, user.email)}
           </AvatarFallback>
         </Avatar>
-        {user.christmasMode && <span className="christmas-hat" aria-hidden="true"><i /></span>}
+        {user.christmasMode && <svg className="christmas-hat" viewBox="0 0 42 25" aria-hidden="true">
+          <path fill="#dc344c" d="M4 19Q10 -3 26 2Q35 4 39 13L33 15L27 10L32 20Z" />
+          <g fill="#fff5e3"><rect x="1" y="16" width="34" height="8" rx="4" /><circle cx="37" cy="14" r="4.5" /></g>
+        </svg>}
         </span>
         <span className={`hidden max-w-28 truncate text-sm font-medium md:block ${user.isVip ? "vip-name" : "text-muted-foreground"}`}>
           {user.name ?? user.email}

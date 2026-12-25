@@ -50,7 +50,7 @@ export async function TopBar() {
   const canOpenAdmin = manageSettings || isAdmin || manageAll;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl">
+    <header data-christmas={user.christmasMode || undefined} className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl">
       <div className="portal-shell flex min-h-16 flex-wrap items-center gap-3 py-3 sm:gap-4 lg:min-h-[76px] lg:flex-nowrap lg:gap-8 lg:py-0">
         <Logo className="shrink-0" />
 

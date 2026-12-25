@@ -229,8 +229,8 @@
 
 .hero-snow span {
   position: absolute;
-  width: 3px;
-  height: 3px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: #ffe6c0;
   box-shadow: 0 0 5px #ffe6c0;
@@ -240,37 +240,48 @@
 
 @keyframes hero-snow-fall {
   from { transform: translate(0, -30px); opacity: 0; }
-  25%, 75% { opacity: 0.55; }
+  25%, 75% { opacity: 0.85; }
   to { transform: translate(-18px, 42px); opacity: 0; }
 }
 
-.christmas-hat {
+/* La préférence serveur est portée par la barre commune, y compris après navigation. */
+:root:has(header[data-christmas]) {
+  --background: #0c2120;
+  --card: #12302d;
+  --popover: #163632;
+  --secondary: #193936;
+  --muted: #20403c;
+  --muted-foreground: #b6cec6;
+  --border: #31514a;
+  --input: #507269;
+  --primary: #ffcf87;
+  --primary-foreground: #321e10;
+  --accent: #513034;
+  --accent-foreground: #ffd597;
+  --ring: #ffcf87;
+}
+
+header[data-christmas] {
+  border-bottom-color: #b44a52;
+  box-shadow: inset 0 -2px #b44a52;
+}
+header[data-christmas]::after {
+  content: "";
   position: absolute;
-  width: 19px;
-  height: 15px;
-  left: -3px;
-  top: -6px;
-  transform: rotate(-24deg);
+  inset: auto 0 -3px;
+  height: 7px;
+  background: radial-gradient(circle, #ffdb92 2px, transparent 3px) center / 44px 7px repeat-x;
   pointer-events: none;
 }
-
-.christmas-hat i {
+.christmas-hat {
   position: absolute;
-  inset: 1px 2px 3px;
-  background: #ef5967;
-  clip-path: polygon(0 100%, 49% 2%, 77% 0, 100% 51%, 77% 45%, 91% 100%);
+  width: 37px;
+  left: -1px;
+  bottom: 72%;
+  transform: rotate(-12deg);
+  transform-origin: 40% 90%;
+  pointer-events: none;
 }
-
-.christmas-hat::before, .christmas-hat::after {
-  position: absolute;
-  z-index: 1;
-  content: "";
-  background: #fff3e3;
-  border-radius: 999px;
-}
-
-.christmas-hat::before { width: 15px; height: 4px; bottom: 1px; left: 1px; }
-.christmas-hat::after { width: 5px; height: 5px; top: 4px; right: 0; }
 
 @media (max-width: 639px) {
   .portal-detail-shade, .portal-hero-shade { background: linear-gradient(0deg, #17171efc 8%, #17171ec0 52%, #17171e52); }

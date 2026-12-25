@@ -47,6 +47,10 @@ before(async () => {
         }));
         return;
       }
+      if (url.searchParams.get("UserId") === "broken") {
+        response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ TotalRecordCount: 1, Items: [] }));
+        return;
+      }
       seen.items += 1;
       seen.itemsUserId = url.searchParams.get("UserId") ?? "";
       response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({
@@ -235,4 +239,33 @@ test("la synchronisation n'interroge que le compte résolu de l'utilisateur", as
   assert.equal(watched[0].playCount, 2);
   assert.ok(watched[0].lastPlayedAt, "la date de lecture Jellyfin doit être parsée");
   await db.user.delete({ where: { id: user.id } });
+});
+
+test("Aion isole les échecs de lecture et lie les titres à l’index du compte", async () => {
+  const { POST } = await import("../src/app/api/aion/jobs/[slug]/start/route");
+  const { watchSummary } = await import("../src/modules/jellyfin/watch-summary");
+  const run = () => POST(new Request("http://astria.test/api/aion/jobs/jellyfin-watch/start", {
+    method: "POST", headers: { Authorization: `Bearer ${process.env.AION_NODE_TOKEN}` },
+  }), { params: Promise.resolve({ slug: "jellyfin-watch" }) });
+  const [good, broken, inactive] = await Promise.all(["good", "broken", "inactive"].map((id) =>
+    db.user.create({ data: { subject: id, jellyfinUserId: id, isActive: id !== "inactive" } })));
+  await db.watchedItem.create({ data: { userId: broken.id, title: "Conservé", kind: "Movie", jellyfinItemId: "old" } });
+  const response = await run();
+  assert.equal(response.status, 500);
+  assert.equal((await response.json()).code, "WATCH_INCOMPLETE");
+  assert.equal(await db.watchedItem.count({ where: { userId: inactive.id } }), 0);
+  assert.equal(await db.watchedItem.count({ where: { userId: broken.id, title: "Conservé" } }), 1);
+  assert.equal((await watchSummary(good.id, "good")).recent[0].href, null);
+  await db.jellyfinSnapshot.create({ data: { scope: "user:good", syncedAt: new Date(), titles: { create: [
+    { key: "movie:42", jellyfinIds: ["986aa46a33f70f5b63c0ec4d9a2fd76a"], episodes: {}, expected: {} },
+    { key: "tv:88", jellyfinIds: ["parent"], episodes: {}, expected: {} },
+  ] } } });
+  await db.watchedItem.create({ data: { userId: good.id, title: "Épisode", kind: "Episode", seriesId: "parent", jellyfinItemId: "episode" } });
+  const summary = await watchSummary(good.id, "good");
+  assert.deepEqual(summary.recent.map((item) => item.href), ["/media/movie/42", "/media/tv/88"]);
+  assert.equal(summary.series, 1);
+  await db.user.delete({ where: { id: broken.id } });
+  assert.equal((await (await run()).json()).skipped, 1);
+  await db.user.update({ where: { id: good.id }, data: { watchSyncedAt: null } });
+  assert.equal((await (await run()).json()).synced, 1);
 });

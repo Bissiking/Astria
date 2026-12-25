@@ -5,6 +5,7 @@ import { aionJobEnabled, type AionJob } from "./aion";
 
 export const aionJobs = [
   { slug: "jellyfin-index", kind: "AION_JELLYFIN", name: "Index Jellyfin", description: "Indexe les films, séries et épisodes par périmètre et confirme la disponibilité des demandes.", timeout: 600, dryRun: false },
+  { slug: "jellyfin-watch", kind: "AION_WATCH", name: "Lectures Jellyfin", description: "Actualise les lectures des comptes actifs reliés à Jellyfin.", timeout: 600, dryRun: false },
   { slug: "radarr-movies", kind: "AION_RADARR", name: "Suivi des films Radarr", description: "Observe les téléchargements et imports de films dans Radarr.", timeout: 300, dryRun: false },
   { slug: "cleanup", kind: "AION_CLEANUP", name: "Nettoyage des données", description: "Supprime les anciens journaux de jobs et les baux de favoris expirés.", timeout: 60, dryRun: false },
   { slug: "cleanup-preview", kind: "AION_CLEANUP", name: "Simulation du nettoyage", description: "Compte les données éligibles à la suppression.", timeout: 60, dryRun: true },

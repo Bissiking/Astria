@@ -1,3 +1,10 @@
+## 0.4.3
+
+- Thème Noël à l’échelle du portail, réglable uniquement depuis Mon compte.
+- Suivi chronologique de dix demandes par page, tous types confondus.
+- Profil personnalisé, répartition des demandes, quota effectif et gestion de la file des favoris.
+- Lectures reliées aux fiches du catalogue. Synchroniser puis planifier [jellyfin-watch dans Aion](DOCS/AION.md#lectures-jellyfin). Aucune migration supplémentaire.
+
 ## 0.4.2
 
 - Les affiches et le bouton indiquent « Demande en cours » dès qu’un compte a demandé le film. Le suivi détaillé reste personnel.

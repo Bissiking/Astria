@@ -12,6 +12,7 @@ Aion crée les planifications, déclenche les jobs et conserve leurs exécutions
 | Job | Planification dans Aion |
 | --- | --- |
 | `jellyfin-index` | Toutes les heures à la minute 0. Si l’instance Aion est en UTC, ce cron tombe aussi à 7 h heure de Paris les jours de scan, été comme hiver. |
+| `jellyfin-watch` | Toutes les heures à la minute 20, après l’index. |
 | `radarr-movies` | Toutes les cinq minutes si Radarr est configuré. |
 | `cleanup` | Une fois par jour. |
 | `cleanup-preview` | Lancement manuel uniquement. |
@@ -22,7 +23,7 @@ Aion crée les planifications, déclenche les jobs et conserve leurs exécutions
 
 Dans les réglages du nœud, renseigner l’origine d’Astria (par exemple `https://astria.mhemery.fr`) dans **URL de l’API du module** et `/health` dans **Endpoint de santé**. La carte Aion affiche les deux champs ensemble.
 
-`GET /health` vérifie la santé d’Astria sans authentification. Pour découvrir les jobs, Aion doit aussi recevoir `200` sur `GET /api/aion/manifest` et `GET /api/aion/jobs` avec le jeton du nœud. En cas de `401`, vérifier que `AION_NODE_TOKEN` est chargé dans le processus Astria de l’instance visée et que sa valeur correspond au champ **Clé API du module**. Redémarrer Astria après modification de son environnement, puis cliquer sur **Sync jobs** dans Aion. Une synchronisation réussie découvre quatre jobs, dont la simulation. Les deux intégrations Jellyfin et Radarr déterminent si leurs jobs sont actifs.
+`GET /health` vérifie la santé d’Astria sans authentification. Pour découvrir les jobs, Aion doit aussi recevoir `200` sur `GET /api/aion/manifest` et `GET /api/aion/jobs` avec le jeton du nœud. En cas de `401`, vérifier que `AION_NODE_TOKEN` est chargé dans le processus Astria de l’instance visée et que sa valeur correspond au champ **Clé API du module**. Redémarrer Astria après modification de son environnement, puis cliquer sur **Sync jobs** dans Aion. Une synchronisation réussie découvre cinq jobs, dont la simulation. Les deux intégrations Jellyfin et Radarr déterminent si leurs jobs sont actifs.
 
 ## Index Jellyfin
 
@@ -30,6 +31,14 @@ Dans les réglages du nœud, renseigner l’origine d’Astria (par exemple `htt
 - Les nombres d’épisodes attendus viennent des saisons ordinaires de TMDB. Une série est complète lorsque toutes ces saisons le sont. Une saison partielle conserve l’état de suivi de sa demande. Une demande refusée libère son périmètre. Une erreur d’envoi reste récupérable par le renvoi de la même demande depuis l’administration. Astria ne propose pas de statut d’annulation de demande distinct. L’annulation d’une tâche de workflow a sa propre signification.
 - Un compte relié reçoit l’instantané filtré par son identifiant Jellyfin. Les comptes non reliés reçoivent le périmètre global, conformément au catalogue historique. Tant que le périmètre d’un compte relié n’a pas été indexé, sa disponibilité est inconnue. Les changements de visibilité Jellyfin se reflètent au prochain index réussi.
 - Le worker publie tous les périmètres dans une seule transaction après lecture et validation des pages. Une erreur en cours de lecture conserve l’index précédent. Les actions de forçage modifient une table distincte et sont journalisées. Retirer un forçage rétablit l’observation Jellyfin, et seules les observations réelles clôturent automatiquement les demandes.
+
+## Lectures Jellyfin
+
+À partir de la 0.4.3, synchroniser les jobs du nœud Astria dans Aion et planifier `jellyfin-watch` avec `20 * * * *` (suggestion, timeout de 600 s). Ce job utilise les mêmes paramètres Jellyfin que l’index. Un lancement manuel dans Aion permet de vérifier le résultat dans **Administration → Jobs Aion → Lectures Jellyfin**.
+
+Seuls les comptes actifs déjà reliés sont lus, un par un. Les lectures datant de moins d’une minute depuis la dernière synchronisation sont ignorées. Chaque instantané complet remplace celui de son compte en transaction. Une réponse incomplète, plus de 50 000 entrées ou une association modifiée empêchent cette écriture. Les autres comptes continuent et Aion signale un échec en cas de problème. Le journal Astria conserve les nombres de comptes actualisés, ignorés et en échec, sans titres ni identifiants.
+
+Le profil utilise l’index Jellyfin du compte pour retrouver la fiche TMDB d’un film ou d’une série. Un épisode renvoie à sa série via `SeriesId`. Sans correspondance, le titre reste visible sans lien. La date de dernière lecture et le compteur ne permettent pas de dater chaque séance.
 
 ## Suivi des films Radarr
 
