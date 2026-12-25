@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { DiscordPanel } from "./discord-panel";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { requestPolicy } from "@/modules/requests/policy";
@@ -36,6 +38,9 @@ export async function NotificationsPanel() {
   return (
     <section id="notifications" aria-labelledby="notifications-title" className="space-y-4">
       <h2 id="notifications-title" className="portal-section-title">Canal de notification</h2>
+      <Suspense fallback={<p role="status" className="text-sm text-muted-foreground">Chargement de l’aperçu Discord…</p>}>
+        <DiscordPanel />
+      </Suspense>
       <div className="portal-panel max-w-2xl space-y-4">
         <div>
           <h3 className="font-semibold">Gotify</h3>

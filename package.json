@@ -1,6 +1,6 @@
 {
   "name": "astria",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/requests.test.ts tests/sections.test.ts tests/radarr.test.ts tests/jellyfin.test.ts tests/playback.test.ts tests/taste.test.ts",
+    "test": "node --import tsx --test tests/requests.test.ts tests/sections.test.ts tests/radarr.test.ts tests/jellyfin.test.ts tests/playback.test.ts tests/taste.test.ts tests/discord.test.ts",
     "test:e2e": "playwright test",
     "playback:check": "tsx scripts/playback.ts",
     "playback:schedule": "tsx scripts/playback.ts --schedule",

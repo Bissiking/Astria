@@ -1,3 +1,9 @@
+## 0.5.1 — Annonces Discord
+
+- Administration → Notifications accueille les annonces Jellyfin avec aperçu interactif, test du salon et webhook chiffré en base.
+- Le premier épisode déclenche une seule annonce par série. Les titres déjà indexés, copies et réimports restent silencieux.
+- [Appliquer la migration et configurer Discord](DOCS/DISCORD.md). La planification Aion reste inchangée.
+
 ## 0.5.0 — Taste Engine
 
 - Collection de favoris filtrable, limitée à 500 titres. Les saisons sont regroupées par série et les favoris en file sont conservés.

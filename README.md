@@ -54,6 +54,7 @@ Aion planifie et déclenche les jobs Jellyfin, Radarr et nettoyage via le nœud 
 | Lidarr | `LIDARR_URL`, `LIDARR_API_KEY` | Test, profils et dossiers vérifiés, envoi d’un album approuvé |
 | RomM | `ROMM_URL`, `ROMM_API_KEY` | Plateformes, recherche de présence, demandes de jeux à traiter manuellement |
 | IGDB (Twitch) | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Catalogue de jeux, recherche multiplateforme, demandes de jeux à traiter manuellement |
+| Discord | Administration → Notifications | [Annonces Jellyfin, aperçu et test](DOCS/DISCORD.md), webhook chiffré en base |
 | Gotify | `GOTIFY_URL`, `GOTIFY_TOKEN` | Canal commun de l’équipe, événements configurables, journal d’envoi |
 | FileBrowser Quantum | `FILEBROWSER_URL`, `FILEBROWSER_API_KEY` | Préparation persistée : source et dossiers films/séries ; upload désactivé |
 

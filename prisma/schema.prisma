@@ -734,3 +734,14 @@ model TasteCache {
   updatedAt DateTime @updatedAt
   user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
+
+/// Une seule première apparition par titre TMDB dans l'index global Jellyfin.
+model DiscordAnnouncement {
+  key       String   @id
+  status    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  retryAt   DateTime?
+
+  @@index([status, createdAt])
+}
