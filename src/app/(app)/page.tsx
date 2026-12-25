@@ -8,6 +8,7 @@ import { can } from "@/modules/permissions";
 import { allGenres, trending, type MediaSummary } from "@/modules/tmdb";
 import { libraryScope } from "@/modules/media";
 import { mediaStates } from "@/modules/media/catalog";
+import { christmasOpen } from "@/lib/christmas";
 import { Hero } from "@/components/home/hero";
 import { MediaCard } from "@/components/media/media-card";
 import { CatalogAttribution } from "@/components/media/catalog-attribution";
@@ -47,7 +48,7 @@ export default async function HomePage() {
   return <div className="portal-shell pb-8 pt-6 sm:pt-8">
     <div className="portal-columns">
       {feature ? <Hero item={feature} genres={feature.genreIds.flatMap((id) => genres[feature.mediaType].get(id) ?? [])}
-        christmas={user.christmasMode} pending={feature.mediaType === "movie" && heroState?.requested && heroState.availability !== "available"}
+        christmas={christmasOpen() && user.christmasMode} pending={feature.mediaType === "movie" && heroState?.requested && heroState.availability !== "available"}
         requestable={feature.mediaType === "movie" && canRequest && !movieRequest && heroState?.availability !== "available"} /> :
         <section className="flex min-h-60 flex-col justify-center gap-3 rounded-xl border border-border bg-card px-6 py-10 sm:px-10">
           <h1 className="portal-title">Accueil</h1>

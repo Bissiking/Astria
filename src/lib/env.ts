@@ -54,7 +54,6 @@ const schema = z.object({
   FILEBROWSER_URL: z.string().optional().default(""),
   FILEBROWSER_API_KEY: z.string().optional().default(""),
   ASTRIA_LSD_TOKEN: z.string().optional().default(""),
-  QUEUE_CRON_SECRET: z.string().optional().default(""),
   AION_NODE_TOKEN: z.string().optional().default(""),
   AION_URL: z.string().optional().default(""),
   AION_NODE_ID: z.string().regex(/^(?:[1-9]\d*)?$/).optional().default(""),

@@ -1,6 +1,6 @@
 # Jobs Aion
 
-Aion crée les planifications, déclenche les jobs et conserve leurs exécutions. Astria exécute les traitements et publie les résultats. Le worker et l’endpoint de la file des favoris ne lancent que les promotions de favoris.
+Aion crée les planifications, déclenche les jobs et conserve leurs exécutions. Astria exécute les traitements et publie les résultats. Depuis la 0.5.0, les recommandations sont calculées à la demande. Retirer toute programmation externe des anciennes promotions de favoris.
 
 ## Raccordement du nœud Astria
 
@@ -54,6 +54,5 @@ Le job quotidien et sa simulation utilisent les mêmes critères. Le journal ind
 | Catégorie | Critère de suppression |
 | --- | --- |
 | Exécutions Aion autonomes | Tâches Jellyfin, Radarr et nettoyage terminées, annulées ou en échec depuis plus de 30 jours, sans demande rattachée. Le dernier passage et le dernier succès de chaque job sont conservés. Les tâches en attente ou en cours sont exclues. |
-| Bail temporaire des favoris | Seule la clé `queue.lease` peut être supprimée après 24 heures. Le bail expire au bout de 10 minutes et le prochain traitement le recrée si nécessaire. |
 
 La rétention des audits, notifications, demandes et historiques associés, favoris, lectures Jellyfin, anciens périmètres d’index et instantanés de releases reste à décider. Le nettoyage automatique les exclut.

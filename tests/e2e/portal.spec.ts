@@ -119,7 +119,7 @@ test("fiches, compte et administration sans débordement, ordinateur et mobile",
 
     for (const [tab, heading] of [
       ["Utilisateurs", "Gestion des utilisateurs"],
-      ["Quotas et attente", "Quotas et demandes différées"],
+      ["Quotas", "Quotas de demandes"],
       ["Intégrations", "FileBrowser Quantum"],
       ["Notifications", "Canal de notification"],
       ["Jobs Aion", "Nettoyage des données"],
@@ -253,6 +253,11 @@ test("le mode Noël est persistant et respecte le mouvement réduit", async ({ p
   await page.screenshot({ path: "test-results/screenshots/accueil.png", fullPage: true });
   await expect(page.getByRole("button", { name: "Activer le mode Noël" })).toHaveCount(0);
   await page.goto("/account");
+  if (Date.now() >= Date.parse("2027-01-01T00:00:00+01:00")) {
+    await expect(page.getByRole("button", { name: /mode Noël|thème standard/ })).toHaveCount(0);
+    await expect(page.locator(".christmas-hat, .hero-snow")).toHaveCount(0);
+    return;
+  }
   await page.getByRole("button", { name: "Activer le mode Noël" }).click();
   await expect(page.getByRole("button", { name: "Revenir au thème standard" })).toBeVisible();
   await expect(page.locator(".christmas-hat")).toBeVisible();

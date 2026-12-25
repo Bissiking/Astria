@@ -1,3 +1,5 @@
+import { christmasOpen } from "@/lib/christmas";
+import { SeasonExpiry } from "./season-expiry";
 import { auth } from "@/modules/auth";
 import { db } from "@/lib/db";
 import { isVip } from "@/modules/requests/policy";
@@ -28,11 +30,12 @@ export async function TopBar() {
     image: session.user.image ?? null,
     roles,
     isVip: isVip(roles, profile?.isVip ?? false),
-    christmasMode: profile?.christmasMode ?? false,
+    christmasMode: christmasOpen() && !!profile?.christmasMode,
   };
 
   const links: NavLink[] = [
     { href: "/", label: t.nav.home },
+    { href: "/pour-vous", label: "Pour vous" },
     { href: "/films", label: "Films" },
     { href: "/series", label: "Séries" },
     { href: "/requests", label: t.nav.requests },
@@ -51,7 +54,8 @@ export async function TopBar() {
 
   return (
     <header data-christmas={user.christmasMode || undefined} className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl">
-      <div className="portal-shell flex min-h-16 flex-wrap items-center gap-3 py-3 sm:gap-4 lg:min-h-[76px] lg:flex-nowrap lg:gap-8 lg:py-0">
+      {christmasOpen() && <SeasonExpiry />}
+      <div className="portal-shell flex min-h-16 flex-wrap items-center gap-3 py-3 sm:gap-4 lg:min-h-[76px] lg:flex-nowrap lg:gap-3 xl:gap-6 lg:py-0">
         <Logo className="shrink-0" />
 
         <NavLinks links={links} className="hidden shrink-0 lg:flex" />

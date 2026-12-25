@@ -9,7 +9,7 @@ export const aionJobs = [
   { slug: "jellyfin-watch", kind: "AION_WATCH", name: "Lectures Jellyfin", description: "Actualise les lectures des comptes actifs reliés à Jellyfin.", timeout: 600, dryRun: false },
   { slug: playbackSlug, kind: "AION_PLAYBACK", name: "Séances Playback Reporting", description: "Import des séances pour Astria Wrapped. À programmer chaque heure à la minute 30.", timeout: 600, dryRun: false },
   { slug: "radarr-movies", kind: "AION_RADARR", name: "Suivi des films Radarr", description: "Observe les téléchargements et imports de films dans Radarr.", timeout: 300, dryRun: false },
-  { slug: "cleanup", kind: "AION_CLEANUP", name: "Nettoyage des données", description: "Supprime les anciens journaux de jobs et les baux de favoris expirés.", timeout: 60, dryRun: false },
+  { slug: "cleanup", kind: "AION_CLEANUP", name: "Nettoyage des données", description: "Supprime les anciens journaux de jobs.", timeout: 60, dryRun: false },
   { slug: "cleanup-preview", kind: "AION_CLEANUP", name: "Simulation du nettoyage", description: "Compte les données éligibles à la suppression.", timeout: 60, dryRun: true },
 ] as const satisfies readonly {
   slug: string; kind: AionJob; name: string; description: string; timeout: number; dryRun: boolean;

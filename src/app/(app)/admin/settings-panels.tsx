@@ -2,18 +2,17 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { requestPolicy } from "@/modules/requests/policy";
 import { ActionForm } from "@/components/action-form";
-import { runQueue, saveNotifications, savePolicy } from "./actions";
+import { saveNotifications, savePolicy } from "./actions";
 
 export async function QuotasPanel() {
   const policy = await requestPolicy();
-  const cron = env().QUEUE_CRON_SECRET.length >= 32;
 
   return (
     <section id="policy" aria-labelledby="policy-title" className="space-y-4">
-      <h2 id="policy-title" className="portal-section-title">Quotas et demandes différées</h2>
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <h2 id="policy-title" className="portal-section-title">Quotas de demandes</h2>
+      <div className="max-w-3xl">
         <section className="portal-panel space-y-4">
-          <h3 className="font-semibold">Limites et délais</h3>
+          <h3 className="font-semibold">Limites par défaut</h3>
           <ActionForm action={savePolicy} submitLabel="Enregistrer les quotas">
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="form-label">Demandes simultanées par compte
@@ -22,22 +21,8 @@ export async function QuotasPanel() {
               <label className="form-label">Demandes simultanées par compte VIP
                 <input className="form-input" name="vipActiveLimit" type="number" min={1} max={100} defaultValue={policy.vipActiveLimit} required />
               </label>
-              <label className="form-label">Délai entre deux promotions (jours)
-                <input className="form-input" name="cooldownDays" type="number" min={0} max={90} defaultValue={policy.cooldownDays} required />
-              </label>
-              <label className="form-label">Charge maximale pour promouvoir un favori
-                <input className="form-input" name="maxQueueLoad" type="number" min={1} max={10000} defaultValue={policy.maxQueueLoad} required />
-              </label>
             </div>
           </ActionForm>
-        </section>
-        <section className="portal-panel space-y-3">
-          <h3 className="font-semibold">Promotion des favoris</h3>
-          <p className="text-sm leading-relaxed text-muted-foreground">Un favori éligible peut devenir une demande par compte et par délai.</p>
-          <p className={`text-xs ${cron ? "text-muted-foreground" : "text-pending"}`}>
-            {cron ? "Clé du planificateur configurée" : "Clé du planificateur à configurer"}
-          </p>
-          <ActionForm action={runQueue} submitLabel="Traiter les favoris éligibles" submitVariant="outline" />
         </section>
       </div>
     </section>

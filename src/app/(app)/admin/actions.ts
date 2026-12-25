@@ -8,7 +8,6 @@ import { policySchema, isVip } from "@/modules/requests/policy";
 import { AUTO_APPROVE_KEYS } from "@/modules/permissions/catalog";
 import { arrSettingsSchema, arrOptions, arrJson, externalJson } from "@/modules/integrations/config";
 import { rommPlatforms } from "@/modules/romm/client";
-import { processFavoriteQueue } from "@/modules/requests/queue";
 import { jellyfinAuthHeaders } from "@/modules/jellyfin/client";
 import { env } from "@/lib/env";
 import { audit } from "@/modules/audit";
@@ -31,7 +30,7 @@ export async function savePolicy(_prev: ActionState, form: FormData): Promise<Ac
     const value = policySchema.parse(Object.fromEntries(form));
     await db.setting.upsert({ where: { key: "requests.policy" }, create: { key: "requests.policy", value }, update: { value } });
     await audit({ actorUserId: user.id, action: "policy.update", metadata: value });
-    refreshAdmin(); return { message: "Quotas et délai enregistrés." };
+    refreshAdmin(); return { message: "Quotas enregistrés." };
   } catch (error) { return actionError(error); }
 }
 
@@ -151,14 +150,6 @@ export async function decideRequest(_prev: ActionState, form: FormData): Promise
     });
     await notifyRequest(input.status === "APPROVED" ? "REQUEST_APPROVED" : input.status === "REJECTED" ? "REQUEST_REJECTED" : "MEDIA_AVAILABLE", input.id, current.title);
     refreshAdmin(); return { message: "Demande mise à jour." };
-  } catch (error) { return actionError(error); }
-}
-
-export async function runQueue(): Promise<ActionState> {
-  await actor("settings.manage");
-  try {
-    const result = await processFavoriteQueue();
-    refreshAdmin(); return { message: result.busy ? "La file est déjà en cours de traitement." : `${result.promoted} favori(s) promu(s), ${result.deferred} reporté(s).` };
   } catch (error) { return actionError(error); }
 }
 

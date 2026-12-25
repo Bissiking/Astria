@@ -15,6 +15,9 @@ import { PendingMovieButton, PendingMoviePoster } from "@/components/media/pendi
 import { movieRequestWhere, CLOSED_STATUSES } from "@/modules/requests/policy";
 import { RequestButton } from "@/components/media/request-button";
 import { RequestStatusBadge } from "@/components/requests/status-badge";
+import { ratingSummary } from "@/modules/taste/preferences";
+import { TmdbScore } from "@/components/media/tmdb-score";
+import { PersonalRating } from "@/components/media/personal-rating";
 import { FavoriteButton } from "@/components/requests/favorite-button";
 import { SeriesSeasons } from "@/components/media/series-seasons";
 import { AvailabilityPanel } from "@/components/media/availability-panel";
@@ -46,7 +49,7 @@ export default async function MediaPage({ params, searchParams }: { params: Prom
   const path = catalogPath[type];
   const returnTo = catalogReturn(query.retour, path);
   const scope = await scopeForSubject(session.user.sub);
-  const [details, library, requests, favorites, admin, requestAllowed] = await Promise.all([
+  const [details, library, requests, ratings, favorites, admin, requestAllowed] = await Promise.all([
     mediaDetails(type, tmdbId).catch((error: unknown) => {
       if (error instanceof TmdbError && error.status === 404) notFound();
       throw error;
@@ -57,6 +60,7 @@ export default async function MediaPage({ params, searchParams }: { params: Prom
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       select: { userId: true, status: true, scopeKey: true, requestedSeasons: true },
     }),
+    ratingSummary(session.user.id, { mediaType: type, tmdbId }),
     db.favorite.findMany({ where: { userId: session.user.id, mediaType: type, externalId: tmdbId }, select: { scopeKey: true } }),
     can(identity, "admin"), can(identity, type === "tv" ? "request.series" : "request.movie"),
   ]);
@@ -68,7 +72,6 @@ export default async function MediaPage({ params, searchParams }: { params: Prom
     : undefined;
   const latest = requests.find((request) => request.userId === session.user.id);
   const pending = !tv && availability !== "available" && requests.some((request) => !CLOSED_STATUSES.some((status) => status === request.status));
-  const saved = favorites.map((favorite) => favorite.scopeKey);
   const poster = posterUrl(details.posterPath);
   const backdrop = backdropUrl(details.backdropPath);
   const meta = [
@@ -92,6 +95,11 @@ export default async function MediaPage({ params, searchParams }: { params: Prom
         <div className={poster ? "min-w-0" : "min-w-0 sm:col-span-2"}>
           {meta && <p className="mb-2 text-sm font-medium">{meta}</p>}
           <h1 className="portal-title break-words">{details.title}</h1>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            <TmdbScore item={details} />
+            <span className="text-accent-foreground">Astria {ratings.average === null ? "· Aucun vote public" :
+              <><strong>{ratings.average.toFixed(1).replace(".", ",")}/5</strong> · {ratings.votes} vote{ratings.votes > 1 && "s"}</>}</span>
+          </div>
           {details.overview && <div className="portal-synopsis mt-4 max-w-[56ch] text-sm leading-relaxed">
             <p className={details.overview.length > 200 ? "portal-synopsis-preview line-clamp-3" : undefined}>{details.overview}</p>
             {details.overview.length > 200 && <details className="group mt-1.5">
@@ -108,15 +116,16 @@ export default async function MediaPage({ params, searchParams }: { params: Prom
                 <Check size={16} aria-hidden />{library.forced.length ? "Disponibilité forcée" : "Sur Jellyfin"}
               </span> : pending ? <PendingMovieButton /> : latest ? <RequestStatusBadge status={latest.status} movieProgress={progress} className="min-h-11 px-3 text-sm" /> :
                 requestAllowed && <RequestButton mediaType={type} tmdbId={tmdbId} />}
-            <FavoriteButton mediaType={type} externalId={tmdbId} scopeKey={tv ? "all" : "film"} saved={saved.includes(tv ? "all" : "film")} />
+            <FavoriteButton mediaType={type} tmdbId={tmdbId} saved={favorites.length > 0} />
           </div>
         </div>
       </div>
     </section>
     <div className="portal-columns mt-6">
       <div className="min-w-0 space-y-6">
+        <PersonalRating mediaType={type} tmdbId={tmdbId} mine={ratings.mine} />
         {tv ? <SeriesSeasons details={tv} library={library} requests={requests} canRequest={requestAllowed}
-          selected={Number(query.saison)} returnTo={returnTo} favorites={saved} /> :
+          selected={Number(query.saison)} returnTo={returnTo} /> :
           latest && <MovieTracking status={latest.status} available={availability === "available"} />}
         {details.crew.length + details.cast.length > 0 && <section className="border-t border-border pt-4">
           <h2 className="portal-section-title">Équipe</h2>

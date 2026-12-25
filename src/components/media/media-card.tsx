@@ -1,3 +1,4 @@
+import { TmdbScore } from "@/components/media/tmdb-score";
 import Image from "next/image";
 import Link from "next/link";
 import { Bell, Check } from "lucide-react";
@@ -48,7 +49,7 @@ export function MediaCard({ item, availability, requested = false, movieProgress
         </div> : null}
       </div>
       <p className="mt-2 line-clamp-2 text-sm font-semibold leading-snug group-hover:text-accent-foreground">{item.title}</p>
-      <p className="mt-0.5 text-xs text-muted-foreground">{[item.year, genre].filter(Boolean).join(" / ")}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{[item.year, genre].filter(Boolean).join(" / ")} <TmdbScore compact item={item} /></p>
       {availability === "partial" ? <p className="mt-0.5 text-xs text-available">Partiellement disponible</p> :
         !movieProgress && <span className="sr-only">{availabilityLabel(availability)}</span>}
       {movieProgress && <p className="mt-0.5 text-xs text-pending">{movieProgressLabel(movieProgress)}</p>}

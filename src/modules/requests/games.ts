@@ -21,7 +21,7 @@ export async function createGameRequest(identity: Identity, input: z.infer<typeo
       await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
       const current = await tx.user.findUnique({ where: { id: user.id } });
       if (!current?.isActive) throw new HttpError(403, "INACTIVE", "Compte désactivé");
-      if (!unlimited && await activeRequestCount(user.id, tx) >= (current.requestLimit ?? (isVip(current.roles, current.isVip) ? policy.vipActiveLimit : policy.activeLimit))) throw new HttpError(429, "QUOTA", "Quota atteint. Enregistrez ce jeu dans vos favoris.");
+      if (!unlimited && await activeRequestCount(user.id, tx) >= (current.requestLimit ?? (isVip(current.roles, current.isVip) ? policy.vipActiveLimit : policy.activeLimit))) throw new HttpError(429, "QUOTA", "Quota atteint.");
       const created = await tx.gameRequest.create({ data: { userId: user.id, title: input.title, normalizedTitle: input.title.normalize("NFKC").toLocaleLowerCase("fr"), platformId: platform.id, platformName: platform.name, notes: input.notes, priority: isVip(current.roles, current.isVip) ? 200 : 100 } });
       await tx.auditLog.create({ data: { actorUserId: user.id, action: "game.request", target: created.id } });
       return created;

@@ -5,8 +5,6 @@ import type { Prisma } from "@/generated/prisma/client";
 export const policySchema = z.object({
   activeLimit: z.coerce.number().int().min(1).max(100).default(5),
   vipActiveLimit: z.coerce.number().int().min(1).max(100).default(10),
-  cooldownDays: z.coerce.number().int().min(0).max(90).default(5),
-  maxQueueLoad: z.coerce.number().int().min(1).max(10000).default(50),
 });
 export type RequestPolicy = z.infer<typeof policySchema>;
 export const CLOSED_STATUSES = ["AVAILABLE", "REJECTED"] as const;

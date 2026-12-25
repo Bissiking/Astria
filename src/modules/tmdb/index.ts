@@ -30,6 +30,9 @@ export interface MediaSummary {
 }
 
 export interface MediaDetails extends MediaSummary {
+  keywords: { id: number; name: string }[];
+  collection: { id: number; name: string } | null;
+  related: MediaSummary[];
   status: string;
   tagline: string;
   runtime: number | null;
@@ -114,13 +117,7 @@ function summarize(item: TmdbListItem, fallbackType?: MediaType): MediaSummary |
   };
 }
 
-function isMovieDetail(detail: TmdbMovieDetail | TmdbTvDetail): detail is TmdbMovieDetail {
-  return (detail as TmdbMovieDetail).title !== undefined;
-}
-
-function certificationOf(detail: TmdbMovieDetail | TmdbTvDetail, countries = ["FR", "US", "GB"]): string | null {
-  const movie = isMovieDetail(detail) ? detail : null;
-  const tv = movie ? null : (detail as TmdbTvDetail);
+function certificationOf(movie: TmdbMovieDetail | null, tv: TmdbTvDetail | null, countries = ["FR", "US", "GB"]): string | null {
 
   for (const country of countries) {
     const release = movie?.release_dates?.results
@@ -134,7 +131,7 @@ function certificationOf(detail: TmdbMovieDetail | TmdbTvDetail, countries = ["F
 }
 
 function commonDetails(detail: TmdbMovieDetail | TmdbTvDetail, mediaType: MediaType): MediaDetails {
-  const movie = isMovieDetail(detail) ? detail : null;
+  const movie = mediaType === "movie" ? detail as TmdbMovieDetail : null;
   const tv = movie ? null : (detail as TmdbTvDetail);
 
   const title = movie ? movie.title : tv!.name;
@@ -173,10 +170,15 @@ function commonDetails(detail: TmdbMovieDetail | TmdbTvDetail, mediaType: MediaT
     tagline: detail.tagline ?? "",
     runtime: movie?.runtime ?? null,
     genres: (detail.genres ?? []).map((genre) => ({ id: genre.id, name: genre.name })),
-    certification: certificationOf(detail),
+    certification: certificationOf(movie, tv),
     language: detail.original_language ?? "",
     cast,
-    crew,
+    crew: [...crew, ...(tv?.created_by ?? []).map(({ id, name }) => ({ id, name, job: "Creator" }))]
+      .filter((member, i, members) => i === members.findIndex(other => other.job === member.job && other.id === member.id)),
+    keywords: movie?.keywords?.keywords ?? tv?.keywords?.results ?? [],
+    collection: movie?.belongs_to_collection ?? null,
+    related: (detail.recommendations?.results ?? []).filter((item) => !item.adult)
+      .map((item) => summarize(item, mediaType)).filter((item): item is MediaSummary => !!item),
   };
 }
 
@@ -225,6 +227,16 @@ async function list(
   };
 }
 
+export async function personTitles(personId: number, role: "cast" | "crew") {
+  const credits = await tmdb().get<{ cast: TmdbListItem[]; crew: (TmdbListItem & { job: string })[] }>(
+    "/person/" + personId + "/combined_credits", {}, 86400,
+  );
+  const items = role === "cast" ? credits.cast : credits.crew.filter(c => c.job === "Director" || c.job === "Creator");
+  return items.filter(item => !item.adult).map(item => summarize(item))
+    .filter((item): item is MediaSummary => !!item && !!item.title)
+    .sort((a,b) => b.popularity - a.popularity).slice(0, 6);
+}
+
 export function trending(mediaType: MediaType, window: "day" | "week" = "week", page?: number) {
   return list(`/trending/${mediaType}/${window}`, { ...pageParams(page) }, mediaType);
 }
@@ -264,12 +276,12 @@ export async function catalogMedia(type: MediaType, filters: CatalogFilters, pag
 }
 
 export async function movieDetails(id: number): Promise<MediaDetails> {
-  const detail = await tmdb().get<TmdbMovieDetail>(`/movie/${id}`, { append_to_response: "credits,release_dates" });
+  const detail = await tmdb().get<TmdbMovieDetail>(`/movie/${id}`, { append_to_response: "credits,release_dates,keywords,recommendations" });
   return commonDetails(detail, "movie");
 }
 
 export async function tvDetails(id: number): Promise<TvDetails> {
-  const detail = await tmdb().get<TmdbTvDetail>(`/tv/${id}`, { append_to_response: "credits,content_ratings" });
+  const detail = await tmdb().get<TmdbTvDetail>(`/tv/${id}`, { append_to_response: "credits,content_ratings,keywords,recommendations" });
   const base = commonDetails(detail, "tv");
 
   return {

@@ -13,7 +13,6 @@ let db: typeof import("../src/lib/db").db;
 let createRequest: typeof import("../src/modules/requests/service").createRequest;
 let createGameRequest: typeof import("../src/modules/requests/games").createGameRequest;
 let can: typeof import("../src/modules/permissions").can;
-let nextQueueDate: typeof import("../src/modules/requests/queue").nextQueueDate;
 const realFetch = global.fetch;
 const requestIds: string[] = [];
 const testSchema = `astria_test_${randomUUID().replace(/-/g, "")}`;
@@ -54,7 +53,8 @@ before(async () => {
     }
     if (url.hostname === "api.themoviedb.org") {
       const id = Number(url.pathname.split("/").at(-1));
-      return Response.json({ id, name: "Fixture · série", title: undefined, original_name: "Fixture", genres: [], seasons: [1, 2, 3].map((n) => ({ id: n, name: `Saison ${n}`, season_number: n, episode_count: 10 })) });
+      if (url.pathname.includes("/movie/")) return Response.json({ id, title: "Fixture · film", original_title: "Fixture", genres: [] });
+      return Response.json({ id, name: "Fixture · série", original_name: "Fixture", genres: [], seasons: [1, 2, 3].map((n) => ({ id: n, name: `Saison ${n}`, season_number: n, episode_count: 10 })) });
     }
     // Inclut Gotify, toujours simulé même si un canal réel est activé localement.
     return Response.json({ id: 1 });
@@ -63,7 +63,6 @@ before(async () => {
   ({ createRequest } = await import("../src/modules/requests/service"));
   ({ createGameRequest } = await import("../src/modules/requests/games"));
   ({ can } = await import("../src/modules/permissions"));
-  ({ nextQueueDate } = await import("../src/modules/requests/queue"));
 });
 
 after(async () => {
@@ -178,28 +177,6 @@ test("un jeu RomM est persisté et les doublons sont refusés", async () => {
   await assert.rejects(createGameRequest(vip.identity, { title: "Fixture jeu", platformId: 1, notes: "" }), { status: 409 });
 });
 
-test("la file attend cinq jours après la plus récente clôture ou promotion", () => {
-  const created = new Date("2026-11-01T12:00:00Z");
-  const completed = new Date("2026-11-12T12:00:00Z");
-  assert.equal(nextQueueDate(created, completed, null, 5).toISOString(), "2026-11-17T12:00:00.000Z");
-  assert.equal(nextQueueDate(created, completed, new Date("2026-11-20T12:00:00Z"), 5).toISOString(), "2026-11-25T12:00:00.000Z");
-});
-
-test("le traitement automatique respecte le délai et ne promeut qu’un favori par compte", async () => {
-  const queued = await user({ limit: 1 });
-  const old = new Date(Date.now() - 6 * 86_400_000);
-  for (const id of [999050, 999051]) await db.favorite.create({ data: { userId: queued.id, mediaType: "tv", externalId: id, scopeKey: "season:1", title: "Fixture favorite", autoRequest: true, createdAt: old } });
-  const { processFavoriteQueue } = await import("../src/modules/requests/queue");
-  assert.equal((await processFavoriteQueue()).promoted, 1);
-  assert.equal(await db.favorite.count({ where: { userId: queued.id, autoRequest: true } }), 1);
-  assert.equal((await processFavoriteQueue()).promoted, 0);
-  await db.request.updateMany({ where: { userId: queued.id }, data: { status: "AVAILABLE", completedAt: new Date() } });
-  assert.equal((await processFavoriteQueue()).promoted, 0);
-  await db.request.updateMany({ where: { userId: queued.id }, data: { completedAt: old } });
-  await db.user.update({ where: { id: queued.id }, data: { queueLastPromotedAt: old } });
-  assert.equal((await processFavoriteQueue()).promoted, 1);
-});
-
 test("un film Radarr existant est remis en surveillance sans remplacer son profil", async () => {
   const owner = await user();
   const request = await db.request.create({ data: { userId: owner.id, mediaType: "MOVIE", tmdbId: 999040, title: "Fixture film", scopeKey: "film", status: "APPROVED", decision: "MANUAL_APPROVED" } });
@@ -212,21 +189,6 @@ test("un film Radarr existant est remis en surveillance sans remplacer son profi
   assert.equal(radarrUpdates[0].qualityProfileId, 99);
   assert.equal(radarrUpdates[0].path, "/fixture/existing");
   assert.equal((await db.request.findUniqueOrThrow({ where: { id: request.id } })).radarrMovieId, 501);
-});
-
-test("la file favorise le VIP avant un favori standard plus ancien et s’arrête au seuil de charge", async () => {
-  const standard = await user();
-  const vip = await user({ vip: true });
-  await db.favorite.create({ data: { userId: standard.id, mediaType: "tv", externalId: 999060, scopeKey: "season:1", title: "Fixture standard", autoRequest: true, createdAt: new Date(Date.now() - 10 * 86_400_000) } });
-  await db.favorite.create({ data: { userId: vip.id, mediaType: "tv", externalId: 999061, scopeKey: "season:1", title: "Fixture VIP", autoRequest: true, createdAt: new Date(Date.now() - 6 * 86_400_000) } });
-  const { activeWhere } = await import("../src/modules/requests/policy");
-  const load = await db.request.count({ where: activeWhere }) + await db.gameRequest.count({ where: activeWhere });
-  await db.setting.create({ data: { key: "requests.policy", value: { activeLimit: 5, vipActiveLimit: 10, cooldownDays: 5, maxQueueLoad: load + 1 } } });
-  const { processFavoriteQueue } = await import("../src/modules/requests/queue");
-  assert.equal((await processFavoriteQueue()).promoted, 1);
-  assert.equal(await db.request.count({ where: { userId: vip.id } }), 1);
-  assert.equal(await db.request.count({ where: { userId: standard.id } }), 0);
-  assert.equal((await processFavoriteQueue()).promoted, 0);
 });
 
 test("les mutations JSON rejettent les origines étrangères et les corps trop volumineux", async () => {
@@ -309,6 +271,7 @@ test("un seul compte peut demander un film à la fois et le catalogue partage so
   assert.equal(results.find((result) => result.status === "rejected")?.reason.status, 409);
   const rows = await db.request.findMany({ where: { tmdbId: film.tmdbId } });
   assert.equal(rows.length, 1);
+  assert.equal(rows[0].title, "Fixture · film");
   const other = accounts.find((account) => account.id !== rows[0].userId)!;
   const requested = async () => (await mediaStates([film], "global"))["movie:999150"].requested;
   assert.equal(await requested(), true);

@@ -158,10 +158,9 @@ test("la simulation et le nettoyage comptent uniquement les données temporaires
   const expired = await db.workflowTask.create({ data: { kind: "AION_CLEANUP", status: "DONE", createdAt: old, updatedAt: old } });
   const latest = await db.workflowTask.create({ data: { kind: "AION_CLEANUP", status: "DONE", createdAt: new Date(), updatedAt: old } });
   const uncertain = await db.workflowTask.create({ data: { kind: "SEARCH_RELEASE", status: "DONE", createdAt: old, updatedAt: old } });
-  await db.setting.upsert({ where: { key: "queue.lease" }, create: { key: "queue.lease", value: "test", updatedAt: old }, update: { updatedAt: old } });
-  assert.deepEqual(await cleanupAionData(true), { dryRun: true, runs: 1, leases: 1 });
+  assert.deepEqual(await cleanupAionData(true), { dryRun: true, runs: 1 });
   assert.ok(await db.workflowTask.findUnique({ where: { id: expired.id } }));
-  assert.deepEqual(await cleanupAionData(false), { dryRun: false, runs: 1, leases: 1 });
+  assert.deepEqual(await cleanupAionData(false), { dryRun: false, runs: 1 });
   assert.ok(await db.workflowTask.findUnique({ where: { id: latest.id } }));
   assert.ok(await db.workflowTask.findUnique({ where: { id: uncertain.id } }));
 });

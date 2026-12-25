@@ -23,7 +23,7 @@ export default async function AdminPage({ searchParams }: {
   const sections = [
     { id: "demandes", label: "Demandes", href: "/admin", visible: requests },
     { id: "utilisateurs", label: "Utilisateurs", href: "/admin?section=utilisateurs", visible: users },
-    { id: "quotas", label: "Quotas et attente", href: "/admin?section=quotas", visible: settings },
+    { id: "quotas", label: "Quotas", href: "/admin?section=quotas", visible: settings },
     { id: "integrations", label: "Intégrations", href: "/admin?section=integrations", visible: settings },
     { id: "notifications", label: "Notifications", href: "/admin?section=notifications", visible: settings },
     { id: "jobs", label: "Jobs Aion", href: "/admin?section=jobs", visible: jobs },

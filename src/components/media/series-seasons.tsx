@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Bell, Check, ChevronDown } from "lucide-react";
 import { RequestStatusBadge } from "@/components/requests/status-badge";
-import { FavoriteButton } from "@/components/requests/favorite-button";
 import { RequestButton } from "./request-button";
 import { coversSeason, blocksSeriesScope, seriesRequestOptions } from "@/modules/requests/series-scope";
 import { seasonAvailability, type LibraryState } from "@/modules/media/library-state";
@@ -10,9 +9,9 @@ import type { RequestStatus } from "@/generated/prisma/client";
 
 type SeriesRequest = { status: RequestStatus; scopeKey: string; requestedSeasons: number[] };
 
-export async function SeriesSeasons({ details, library, requests, selected, returnTo, canRequest, favorites }: {
+export async function SeriesSeasons({ details, library, requests, selected, returnTo, canRequest }: {
   details: TvDetails; library: LibraryState; requests: SeriesRequest[]; selected?: number;
-  returnTo?: string; canRequest: boolean; favorites: string[];
+  returnTo?: string; canRequest: boolean;
 }) {
   const { tmdbId } = details;
   const fullRequest = requests.find((request) => request.scopeKey === "all" && blocksSeriesScope(request.status));
@@ -77,8 +76,6 @@ export async function SeriesSeasons({ details, library, requests, selected, retu
             {old && <RequestStatusBadge status={old.status} plain />}
             {canRequest && <RequestButton key={selectedSeason.seasonNumber} mediaType="tv" tmdbId={tmdbId} season={selectedSeason.seasonNumber} compact />}
           </>}
-        <FavoriteButton key={selectedSeason.seasonNumber} mediaType="tv" externalId={tmdbId} scopeKey={`season:${selectedSeason.seasonNumber}`}
-          saved={favorites.includes(`season:${selectedSeason.seasonNumber}`)} compact />
       </div>
     </div>
     {episodes === null ? <p className="border-b border-border p-3 text-sm text-muted-foreground">Les épisodes n’ont pas pu être chargés. Actualisez la fiche pour réessayer.</p> :

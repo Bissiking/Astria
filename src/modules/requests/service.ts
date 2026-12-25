@@ -80,7 +80,7 @@ export async function createRequest(identity: Identity, input: CreateRequestInpu
         await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
         const active = await tx.user.findUnique({ where: { id: user.id } });
         if (!active?.isActive) throw new HttpError(403, "INACTIVE", "Compte désactivé");
-        if (!unlimited && await activeRequestCount(user.id, tx) >= (active.requestLimit ?? (isVip(active.roles, active.isVip) ? policy.vipActiveLimit : policy.activeLimit))) throw new HttpError(429, "QUOTA", "Quota de demandes en cours atteint. Ajoutez ce contenu à vos favoris.");
+        if (!unlimited && await activeRequestCount(user.id, tx) >= (active.requestLimit ?? (isVip(active.roles, active.isVip) ? policy.vipActiveLimit : policy.activeLimit))) throw new HttpError(429, "QUOTA", "Quota de demandes en cours atteint.");
         const library = await libraryState(input.mediaType, input.tmdbId, libraryScope(active.jellyfinUserId), tx);
         if (input.mediaType !== "tv" && titleAvailability(library, false) === "available") throw conflict("Ce titre est déjà disponible");
         const existing = await tx.request.findMany({

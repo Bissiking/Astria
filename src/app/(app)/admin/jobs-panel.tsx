@@ -68,7 +68,7 @@ export async function JobsPanel({ compact = false }: { compact?: boolean }) {
           const remote = aion.state === "connected" ? aion.bySlug.get(slug) : undefined;
           const latest = runs.find((run) => run.lockedAt);
           const executedAt = latest?.lockedAt ? latest.createdAt : undefined;
-          const result = latest?.payload as { synced?: number; skipped?: number; failed?: number; titles?: number; episodes?: number; scopes?: number; completed?: number; dryRun?: boolean; runs?: number; leases?: number; imported?: number; downloading?: number; missing?: number } | undefined;
+          const result = latest?.payload as { synced?: number; skipped?: number; failed?: number; titles?: number; episodes?: number; scopes?: number; completed?: number; dryRun?: boolean; runs?: number; imported?: number; downloading?: number; missing?: number } | undefined;
           const isJellyfin = kind === "AION_JELLYFIN";
           const isPlayback = kind === "AION_PLAYBACK";
           const isWatch = kind === "AION_WATCH";
@@ -113,7 +113,7 @@ export async function JobsPanel({ compact = false }: { compact?: boolean }) {
                   {isWatch ? `${result.synced} comptes actualisés · ${result.skipped} déjà à jour · ${result.failed} en échec` :
                     isJellyfin ? `${result.titles} titres, ${result.episodes} épisodes, ${result.scopes} périmètre(s), ${result.completed} demande(s) terminée(s).` :
                     isRadarr ? `${result.titles} films examinés · ${result.imported} importés, ${result.downloading} en téléchargement et ${result.missing} sans fichier ni téléchargement actif.` :
-                    `${result.dryRun ? "Simulation" : "Nettoyage"} · ${result.runs} exécution(s) et ${result.leases} bail(s) ${result.dryRun ? "éligibles" : "supprimés"}.`}
+                    `${result.dryRun ? "Simulation" : "Nettoyage"} · ${result.runs} exécution(s) ${result.dryRun ? "éligibles" : "supprimées"}.`}
                 </p>
               )}
               {compact && isCleanup && (

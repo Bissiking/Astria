@@ -32,6 +32,6 @@ Revue ciblée des sessions, autorisations, demandes, intégrations et nouveaux f
 - Pas de certification de sécurité ni d’audit exhaustif du déploiement. Configurer HTTPS et l’origine publique exacte, ainsi que les audiences Kyros selon l’enregistrement du client.
 - Les tests de sessions locales ne remplacent pas un essai SSO Kyros complet contre le fournisseur.
 - Le quota limite les demandes actives ; il ne remplace pas une limitation générale du trafic au niveau reverse proxy.
-- Le bail de la file des favoris dure 10 minutes. Chaque passage tente au plus 5 promotions et sélectionne jusqu’à 1 000 favoris selon la priorité et l’ancienneté.
+- Les notes sont privées par défaut. Seuls les votes publics des comptes actifs entrent dans la moyenne. Les recommandations et leur cache sont propres au compte. La suppression d’une note efface son historique.
 - RomM, Sonarr, Radarr, Lidarr, Gotify et l’historique Jellyfin nécessitent les paramètres réels de l’instance pour une recette connectée.
-- La rétention des audits, notifications et historiques reste à définir pour l’instance. Le [nettoyage Aion](AION.md) se limite aux journaux autonomes arrivés à échéance et aux baux expirés.
+- La rétention des audits, notifications et historiques reste à définir pour l’instance. Le [nettoyage Aion](AION.md) se limite aux journaux autonomes arrivés à échéance.

@@ -2,9 +2,10 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { requireIdentity } from "@/modules/auth/session";
-import { requirePermission } from "@/modules/permissions";
-import { mediaDetails, type TvDetails } from "@/modules/tmdb";
+import { requireIdentity, requireSession } from "@/modules/auth/session";
+import { christmasOpen } from "@/lib/christmas";
+import { key, loadMedia, type Ref } from "@/modules/taste/media";
+import { addFavorite, removeFavorite, setRating, dismiss } from "@/modules/taste/preferences";
 import { rommPlatforms } from "@/modules/romm/client";
 import { gameSchema } from "@/modules/requests/games";
 import { actionError } from "@/lib/action-error";
@@ -13,27 +14,56 @@ import { syncWatchHistory } from "@/modules/jellyfin/watch";
 import { jellyfinUsers, linkJellyfinUser, matchJellyfinUsers } from "@/modules/jellyfin/link";
 import type { ActionState } from "@/components/action-form";
 
-const favoriteSchema = z.object({ mediaType: z.enum(["movie", "tv"]), externalId: z.coerce.number().int().positive().max(2_147_483_647), scopeKey: z.string().regex(/^(film|all|season:[1-9]\d{0,3})$/) });
+const media = z.object({
+  mediaType: z.enum(["movie", "tv"]),
+  tmdbId: z.coerce.number().int().positive().max(2_147_483_647),
+});
+
+async function titleOf(item: Ref) {
+  const title = (await loadMedia([item], 1)).get(key(item))?.title;
+  if (!title) throw badRequest("Fiche TMDB indisponible. Réessayez plus tard.");
+  return title;
+}
+
+function refresh(item: Ref) {
+  revalidatePath("/account");
+  revalidatePath("/pour-vous");
+  revalidatePath(`/media/${item.mediaType}/${item.tmdbId}`);
+}
 
 export async function saveFavorite(_previous: ActionState, form: FormData): Promise<ActionState> {
-  const identity = await requireIdentity();
+  const { user } = await requireSession();
   try {
-    const input = favoriteSchema.parse(Object.fromEntries(form));
-    const details = await mediaDetails(input.mediaType, input.externalId);
-    if (input.mediaType === "movie" && input.scopeKey !== "film") throw badRequest("Choix de saison invalide");
-    if (input.mediaType === "tv" && input.scopeKey !== "all" && !(details as TvDetails).seasons.some((s) => input.scopeKey === `season:${s.seasonNumber}`)) throw badRequest("Saison introuvable");
-    const user = await db.user.findUniqueOrThrow({ where: { subject: identity.subject } });
-    if (form.get("operation") === "remove") {
-      await db.favorite.deleteMany({ where: { userId: user.id, ...input } });
-      revalidatePath("/account");
-      revalidatePath(`/media/${input.mediaType}/${input.externalId}`);
-      return { message: "Favori retiré." };
-    }
-    if (await db.favorite.count({ where: { userId: user.id } }) >= 500) throw badRequest("Limite de 500 favoris atteinte");
-    await db.favorite.upsert({ where: { userId_mediaType_externalId_scopeKey: { userId: user.id, ...input } }, create: { userId: user.id, ...input, title: details.title }, update: { title: details.title } });
-    revalidatePath("/account");
-    revalidatePath(`/media/${input.mediaType}/${input.externalId}`);
-    return { message: "Ajouté aux favoris. Gérez la file automatique dans Mon compte." };
+    const item = media.parse(Object.fromEntries(form));
+    const operation = z.enum(["save", "remove"]).parse(form.get("operation"));
+    const target = { mediaType: item.mediaType, externalId: item.tmdbId };
+    if (operation === "remove") await removeFavorite(user.id, target);
+    else await addFavorite(user.id, { ...target, scopeKey: item.mediaType === "movie" ? "film" : "all", title: await titleOf(item) });
+    refresh(item);
+    return { message: operation === "remove" ? "Favori retiré." : "Ajouté aux favoris." };
+  } catch (error) { return actionError(error); }
+}
+
+export async function rate(_previous: ActionState, form: FormData): Promise<ActionState> {
+  const { user } = await requireSession();
+  try {
+    const item = media.parse(Object.fromEntries(form));
+    const value = z.union([z.enum(["remove", "private", "public"]), z.coerce.number().int().min(1).max(5)]).parse(form.get("value"));
+    if (typeof value === "number") await titleOf(item);
+    await setRating(user.id, item, value);
+    refresh(item);
+    return { message: value === "remove" ? "Note supprimée." : "Note enregistrée." };
+  } catch (error) { return actionError(error); }
+}
+
+export async function changeSuggestion(_previous: ActionState, form: FormData): Promise<ActionState> {
+  const { user } = await requireSession();
+  try {
+    const item = media.parse(Object.fromEntries(form));
+    const hide = z.enum(["hide", "restore"]).parse(form.get("operation")) === "hide";
+    await dismiss(user.id, item, hide ? await titleOf(item) : null);
+    revalidatePath("/pour-vous");
+    return { message: hide ? "Titre masqué." : "Suggestion rétablie." };
   } catch (error) { return actionError(error); }
 }
 
@@ -41,7 +71,12 @@ export async function saveChristmasMode(_previous: ActionState, form: FormData):
   const identity = await requireIdentity();
   try {
     const enabled = z.enum(["true", "false"]).parse(form.get("enabled")) === "true";
+    if (enabled && !christmasOpen()) throw badRequest("La saison de Noël est terminée.");
     await db.user.update({ where: { subject: identity.subject }, data: { christmasMode: enabled } });
+    if (enabled && !christmasOpen()) {
+      await db.user.update({ where: { subject: identity.subject }, data: { christmasMode: false } });
+      throw badRequest("La saison de Noël est terminée.");
+    }
     revalidatePath("/", "layout");
     return { message: enabled ? "Mode Noël activé." : "Thème standard activé." };
   } catch (error) { return actionError(error); }
@@ -54,30 +89,21 @@ export async function saveGameFavorite(_previous: ActionState, form: FormData): 
     const platform = (await rommPlatforms()).find((p) => p.id === input.platformId);
     if (!platform) throw badRequest("Plateforme introuvable");
     const user = await db.user.findUniqueOrThrow({ where: { subject: identity.subject } });
-    if (await db.favorite.count({ where: { userId: user.id } }) >= 500) throw badRequest("Limite de 500 favoris atteinte");
-    const scopeKey = input.title.normalize("NFKC").toLocaleLowerCase("fr");
-    const key = { userId: user.id, mediaType: "game", externalId: platform.id, scopeKey };
-    await db.favorite.upsert({ where: { userId_mediaType_externalId_scopeKey: key }, create: { ...key, title: input.title, platformName: platform.name }, update: {} });
+    await addFavorite(user.id, {
+      mediaType: "game", externalId: platform.id, scopeKey: input.title.normalize("NFKC").toLocaleLowerCase("fr"),
+      title: input.title, platformName: platform.name,
+    });
     revalidatePath("/account");
     return { message: "Jeu ajouté aux favoris." };
   } catch (error) { return actionError(error); }
 }
 
-export async function updateFavorite(_previous: ActionState, form: FormData): Promise<ActionState> {
-  const identity = await requireIdentity();
+export async function removeGameFavorite(_previous: ActionState, form: FormData): Promise<ActionState> {
+  const { user } = await requireSession();
   try {
-    const input = z.object({ id: z.string().cuid(), operation: z.enum(["remove", "queue", "pause"]) }).parse(Object.fromEntries(form));
-    const user = await db.user.findUniqueOrThrow({ where: { subject: identity.subject } });
-    const where = { id: input.id, userId: user.id };
-    if (input.operation === "remove") await db.favorite.deleteMany({ where });
-    else {
-      const favorite = await db.favorite.findFirst({ where });
-      if (!favorite) throw badRequest("Favori introuvable");
-      if (input.operation === "queue") await requirePermission(identity, favorite.mediaType === "game" ? "request.game" : favorite.mediaType === "movie" ? "request.movie" : "request.series");
-      await db.favorite.updateMany({ where, data: { autoRequest: input.operation === "queue" } });
-    }
+    await removeFavorite(user.id, { id: z.string().cuid().parse(form.get("id")) });
     revalidatePath("/account");
-    return { message: "Favori mis à jour." };
+    return { message: "Favori retiré." };
   } catch (error) { return actionError(error); }
 }
 

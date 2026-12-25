@@ -1,3 +1,4 @@
+import { TmdbScore } from "@/components/media/tmdb-score";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
@@ -25,6 +26,7 @@ export function Hero({ item, genres, christmas, pending, requestable }: {
     <div className="relative w-full max-w-[32rem] px-5 py-9 sm:px-10">
       <p className="mb-2 text-sm font-medium">{["À la une", genres.slice(0, 2).join(", ")].filter(Boolean).join(" · ")}</p>
       <h1 className="portal-title text-balance">{item.title}</h1>
+      <div className="mt-2 text-sm"><TmdbScore item={item} /></div>
       {item.overview && <p className="mt-4 line-clamp-3 max-w-[39ch] text-sm leading-relaxed sm:text-base">{item.overview}</p>}
       <div className="mt-5 flex flex-wrap items-start gap-2.5">
         {pending ? <PendingMovieButton /> : requestable && <RequestButton mediaType="movie" tmdbId={item.tmdbId} />}

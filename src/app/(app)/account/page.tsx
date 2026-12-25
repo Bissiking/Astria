@@ -5,7 +5,8 @@ import { requireSession } from "@/modules/auth/session";
 import { can } from "@/modules/permissions";
 import { isVip, requestPolicy } from "@/modules/requests/policy";
 import { ChristmasToggle } from "@/components/layout/christmas-toggle";
-import { FavoriteQueue } from "./favorite-queue";
+import { christmasOpen } from "@/lib/christmas";
+import { Favorites } from "./favorites";
 import { WatchPanel } from "./watch-panel";
 
 export const metadata = { title: "Mon compte" };
@@ -15,7 +16,7 @@ function greeting() {
   return hour < 6 || hour >= 23 ? "Bonne nuit" : hour < 18 ? "Bonjour" : "Bonsoir";
 }
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ favoris?: string }> }) {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ favoris?: string; type?: string }> }) {
   const [session, query] = await Promise.all([requireSession(), searchParams]);
   const userId = session.user.id;
   const [user, media, games, unlimited, policy] = await Promise.all([
@@ -50,7 +51,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <span className="wrap-anywhere">{user.email}</span>
         </div>
       </div>
-      <ChristmasToggle enabled={user.christmasMode} />
+      {christmasOpen() && <ChristmasToggle enabled={user.christmasMode} />}
     </div>
     <div className="grid gap-8 pt-7 lg:grid-cols-[1.25fr_1fr] lg:gap-12">
       <div className="min-w-0">
@@ -79,9 +80,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <p className="text-sm text-muted-foreground">{unlimited ? `${active} en cours · quota illimité` :
             `${active} sur ${limit} places utilisées · ${active >= limit ? "quota atteint" : `${limit - active} place${limit - active > 1 ? "s" : ""} libre${limit - active > 1 ? "s" : ""}`}`}</p>
         </section>
-        <FavoriteQueue pageNumber={Number(query.favoris)} user={user} policy={policy} full={!unlimited && active >= limit} />
       </div>
       <WatchPanel user={user} />
     </div>
+    <Favorites userId={userId} page={Number(query.favoris)} filter={query.type} />
   </div>;
 }

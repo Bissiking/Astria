@@ -49,7 +49,9 @@ model User {
   playbackSessions    PlaybackSession[]
   playbackCursor      PlaybackCursor?
   favorites           Favorite[]
-  queueLastPromotedAt  DateTime?
+  ratings             Rating[]
+  dismissals          Dismissal[]
+  tasteCache          TasteCache?
 
   @@index([email])
 }
@@ -584,11 +586,10 @@ model Favorite {
   scopeKey String @default("film")
   title String
   platformName String?
-  autoRequest Boolean @default(false)
   createdAt DateTime @default(now())
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([userId, mediaType, externalId, scopeKey])
-  @@index([autoRequest, createdAt])
+  @@index([userId, createdAt])
 }
 
 /// État de lecture Jellyfin : dernière lecture connue, pas un journal Trakt exhaustif.
@@ -680,4 +681,56 @@ model PlaybackCursor {
   syncedAt       DateTime @db.Timestamptz(3)
   reconciledAt   DateTime @db.Timestamptz(3)
   user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Rating {
+  id        String @id @default(cuid())
+  userId    String
+  mediaType String
+  tmdbId    Int
+  stars     Int
+  isPublic  Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  changes   RatingChange[]
+  @@unique([userId, mediaType, tmdbId])
+  @@index([mediaType, tmdbId, isPublic])
+}
+
+/// Évolution privée, supprimée avec la note.
+model RatingChange {
+  id        String @id @default(cuid())
+  ratingId  String
+  stars     Int
+  createdAt DateTime @default(now())
+  rating    Rating @relation(fields: [ratingId], references: [id], onDelete: Cascade)
+  @@index([ratingId, createdAt])
+}
+
+model Dismissal {
+  userId    String
+  mediaType String
+  tmdbId    Int
+  title     String
+  createdAt DateTime @default(now())
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId, mediaType, tmdbId])
+}
+
+/// Métadonnées publiques TMDB partagées. Aucune préférence personnelle.
+model TasteMedia {
+  mediaType String
+  tmdbId    Int
+  metadata  Json
+  updatedAt DateTime @updatedAt
+  @@id([mediaType, tmdbId])
+}
+
+model TasteCache {
+  userId    String @id
+  signature String
+  selection Json
+  updatedAt DateTime @updatedAt
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

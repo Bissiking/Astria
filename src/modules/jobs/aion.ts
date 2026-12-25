@@ -37,15 +37,12 @@ export async function cleanupAionData(dryRun: boolean, now = new Date(), tx: Pri
     status: { in: ["DONE", "FAILED", "CANCELLED"] },
     updatedAt: { lt: new Date(now.getTime() - FINISHED_RETENTION) },
   } satisfies Prisma.WorkflowTaskWhereInput;
-  const expiredLease = { key: "queue.lease", updatedAt: { lt: new Date(now.getTime() - DAY) } };
   const last = await Promise.all(Object.keys(locks).flatMap((kind) => [undefined, "DONE" as const].map((status) =>
     tx.workflowTask.findFirst({ where: { kind, requestId: null, status }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true } }),
   )));
   const oldRuns = { ...criteria, id: { notIn: last.flatMap((run) => run ? [run.id] : []) } };
-  const [runs, leases] = dryRun
-    ? await Promise.all([tx.workflowTask.count({ where: oldRuns }), tx.setting.count({ where: expiredLease })])
-    : await Promise.all([tx.workflowTask.deleteMany({ where: oldRuns }), tx.setting.deleteMany({ where: expiredLease })]).then(([a, b]) => [a.count, b.count]);
-  return { dryRun, runs, leases };
+  const runs = dryRun ? await tx.workflowTask.count({ where: oldRuns }) : (await tx.workflowTask.deleteMany({ where: oldRuns })).count;
+  return { dryRun, runs };
 }
 
 /** Appelé à la demande par Aion. Le bail protège aussi contre les appels HTTP concurrents. */

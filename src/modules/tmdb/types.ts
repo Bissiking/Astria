@@ -88,6 +88,9 @@ export interface TmdbMovieDetail {
     }[];
   };
   imdb_id?: string | null;
+  keywords?: { keywords?: TmdbGenre[] };
+  belongs_to_collection?: TmdbGenre | null;
+  recommendations?: TmdbListResponse;
 }
 
 export interface TmdbTvDetail {
@@ -99,6 +102,9 @@ export interface TmdbTvDetail {
   backdrop_path?: string | null;
   first_air_date?: string;
   last_air_date?: string | null;
+  keywords?: { results?: TmdbGenre[] };
+  created_by?: TmdbGenre[];
+  recommendations?: TmdbListResponse;
   number_of_seasons?: number;
   number_of_episodes?: number;
   status?: string;

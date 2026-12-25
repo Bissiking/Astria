@@ -1,3 +1,11 @@
+## 0.5.0 — Taste Engine
+
+- Collection de favoris filtrable, limitée à 500 titres. Les saisons sont regroupées par série et les favoris en file sont conservés.
+- Notes personnelles privées par défaut, moyenne des votes publics Astria et notes TMDB distinctes.
+- « Pour vous » propose des films et séries avec explications et masquage réversible. Les statistiques annuelles de goûts restent internes.
+- Fin automatique de Noël le 1er janvier 2027 à minuit à Paris, avec rattrapage au démarrage.
+- [Arrêter le worker des favoris avant la migration](DOCS/TASTE.md). Les planifications Jellyfin restent inchangées.
+
 ## 0.4.4 — Wrapped Foundation
 
 - Collecte des séances de films et épisodes via Playback Reporting 19.0.0.0, déduplication et reprise par compte.
