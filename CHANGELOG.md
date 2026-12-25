@@ -1,3 +1,9 @@
+## 0.4.4 — Wrapped Foundation
+
+- Collecte des séances de films et épisodes via Playback Reporting 19.0.0.0, déduplication et reprise par compte.
+- Statistiques annuelles côté serveur et diagnostic agrégé dans Administration → Jobs Aion.
+- Migration `20261225190000_wrapped_playback`. [Vérifier le plugin et programmer le job à la minute 30](DOCS/WRAPPED.md).
+
 ## 0.4.3
 
 - Thème Noël à l’échelle du portail, réglable uniquement depuis Mon compte.

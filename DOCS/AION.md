@@ -13,6 +13,7 @@ Aion crée les planifications, déclenche les jobs et conserve leurs exécutions
 | --- | --- |
 | `jellyfin-index` | Toutes les heures à la minute 0. Si l’instance Aion est en UTC, ce cron tombe aussi à 7 h heure de Paris les jours de scan, été comme hiver. |
 | `jellyfin-watch` | Toutes les heures à la minute 20, après l’index. |
+| [`jellyfin-playback-sync`](WRAPPED.md) | Toutes les heures à la minute 30, cron `30 * * * *`. Synchroniser le nœud puis programmer le job dans Aion. |
 | `radarr-movies` | Toutes les cinq minutes si Radarr est configuré. |
 | `cleanup` | Une fois par jour. |
 | `cleanup-preview` | Lancement manuel uniquement. |
@@ -23,7 +24,7 @@ Aion crée les planifications, déclenche les jobs et conserve leurs exécutions
 
 Dans les réglages du nœud, renseigner l’origine d’Astria (par exemple `https://astria.mhemery.fr`) dans **URL de l’API du module** et `/health` dans **Endpoint de santé**. La carte Aion affiche les deux champs ensemble.
 
-`GET /health` vérifie la santé d’Astria sans authentification. Pour découvrir les jobs, Aion doit aussi recevoir `200` sur `GET /api/aion/manifest` et `GET /api/aion/jobs` avec le jeton du nœud. En cas de `401`, vérifier que `AION_NODE_TOKEN` est chargé dans le processus Astria de l’instance visée et que sa valeur correspond au champ **Clé API du module**. Redémarrer Astria après modification de son environnement, puis cliquer sur **Sync jobs** dans Aion. Une synchronisation réussie découvre cinq jobs, dont la simulation. Les deux intégrations Jellyfin et Radarr déterminent si leurs jobs sont actifs.
+`GET /health` vérifie la santé d’Astria sans authentification. Pour découvrir les jobs, Aion doit aussi recevoir `200` sur `GET /api/aion/manifest` et `GET /api/aion/jobs` avec le jeton du nœud. En cas de `401`, vérifier que `AION_NODE_TOKEN` est chargé dans le processus Astria de l’instance visée et que sa valeur correspond au champ **Clé API du module**. Redémarrer Astria après modification de son environnement, puis cliquer sur **Sync jobs** dans Aion. Une synchronisation réussie découvre six jobs, dont la simulation. Les deux intégrations Jellyfin et Radarr déterminent si leurs jobs sont actifs.
 
 ## Index Jellyfin
 

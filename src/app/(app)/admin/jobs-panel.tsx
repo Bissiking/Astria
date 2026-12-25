@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { aionJobEnabled } from "@/modules/jobs/aion";
 import { aionJobs, aionNodeConfigured } from "@/modules/jobs/aion-contract";
 import { readAionJobs } from "@/modules/jobs/aion-status";
+import { PlaybackDiagnostic } from "./playback-diagnostic";
 import { RefreshJobs } from "./refresh-jobs";
 
 const timeZone = "Europe/Paris";
@@ -11,6 +12,15 @@ const day = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeZone });
 const time = new Intl.DateTimeFormat("fr-FR", { timeStyle: "short", timeZone });
 const labels = { PENDING: "En attente", RUNNING: "En cours", DONE: "Terminé", FAILED: "Échec", CANCELLED: "Annulé" } as const;
 const errors: Record<string, string> = {
+  PLAYBACK_INVALID_ROWS: "Lignes illisibles dans le rapport. Les séances valides sont conservées et le lot sera relu.",
+  PLAYBACK_VERSION: "Version incompatible. Playback Reporting 19.0.0.0 requis.",
+  PLAYBACK_MISSING: "Playback Reporting absent ou inactif.",
+  PLAYBACK_ACCESS: "Accès au rapport refusé par Jellyfin.",
+  PLAYBACK_UNAVAILABLE: "API Jellyfin ou Playback Reporting indisponible.",
+  PLAYBACK_FORMAT: "Réponse du plugin incompatible avec le contrat v19.",
+  PLAYBACK_LINK: "Association de compte modifiée ou ambiguë.",
+  PLAYBACK_ID: "Identifiant Jellyfin illisible.",
+  PLAYBACK_INCOMPLETE: "Import incomplet. Reprise au prochain passage.",
   WATCH_INCOMPLETE: "Certaines lectures n’ont pas pu être actualisées. Les données précédentes de ces comptes sont conservées.",
   JELLYFIN_INCOMPLETE: "Jellyfin a renvoyé un inventaire incomplet.",
   JELLYFIN_UNAVAILABLE: "Jellyfin est indisponible.",
@@ -60,6 +70,7 @@ export async function JobsPanel({ compact = false }: { compact?: boolean }) {
           const executedAt = latest?.lockedAt ? latest.createdAt : undefined;
           const result = latest?.payload as { synced?: number; skipped?: number; failed?: number; titles?: number; episodes?: number; scopes?: number; completed?: number; dryRun?: boolean; runs?: number; leases?: number; imported?: number; downloading?: number; missing?: number } | undefined;
           const isJellyfin = kind === "AION_JELLYFIN";
+          const isPlayback = kind === "AION_PLAYBACK";
           const isWatch = kind === "AION_WATCH";
           const isRadarr = kind === "AION_RADARR";
           const isCleanup = kind === "AION_CLEANUP";
@@ -67,7 +78,7 @@ export async function JobsPanel({ compact = false }: { compact?: boolean }) {
           const state = latest?.status === "RUNNING" || remote?.status === "running" ? "RUNNING" :
             remote?.status === "pending" || remote?.status === "queued" ? "PENDING" : latest?.status;
           const StatusIcon = state === "DONE" ? Check : state === "FAILED" ? CircleAlert : Clock3;
-          const status = !configured ? `${isJellyfin || isWatch ? "Jellyfin" : "Radarr"} à configurer` :
+          const status = !configured ? `${isJellyfin || isWatch || isPlayback ? "Jellyfin" : "Radarr"} à configurer` :
             state === "DONE" && !isCleanup ? "Synchronisé" : state ? labels[state] : "Aucune exécution";
           const color = !configured ? "text-muted-foreground" : state === "FAILED" ? "text-failure" : state === "DONE" ? "text-available" :
             state === "RUNNING" || state === "PENDING" ? "text-pending" : "text-muted-foreground";
@@ -75,7 +86,7 @@ export async function JobsPanel({ compact = false }: { compact?: boolean }) {
           const nextRun = scheduled && remote.next_run_at && remote.next_run_at > new Date() ? remote.next_run_at : null;
 
           return (
-            <section key={kind} id={isWatch ? "lectures-jellyfin" : isJellyfin ? "index-jellyfin" : isRadarr ? "suivi-radarr" : "nettoyage"} className={compact ? "space-y-2 py-4 last:pb-0" : "portal-panel space-y-3 scroll-mt-24"}>
+            <section key={kind} id={isPlayback ? slug : isWatch ? "lectures-jellyfin" : isJellyfin ? "index-jellyfin" : isRadarr ? "suivi-radarr" : "nettoyage"} className={compact ? "space-y-2 py-4 last:pb-0" : "portal-panel space-y-3 scroll-mt-24"}>
               <h3 className="font-semibold">{name}</h3>
               {(!compact || !isCleanup || state !== "DONE") && (
                 <p className={`flex items-center gap-1.5 text-xs font-medium ${color}`}>
@@ -95,7 +106,9 @@ export async function JobsPanel({ compact = false }: { compact?: boolean }) {
                 <p className="text-xs text-muted-foreground">Dernier index valide <JobTime value={snapshot.syncedAt} /></p>
               )}
               {latest?.lastError && <p className="break-words text-xs text-failure">{errors[latest.lastError] ?? latest.lastError}</p>}
-              {!compact && (state === "DONE" || (isWatch && Boolean(result?.failed))) && result && (
+              {isPlayback && !compact && <PlaybackDiagnostic configured={configured} latest={latest}
+                cron={remote?.cron_expression} />}
+              {!compact && !isPlayback && (state === "DONE" || (isWatch && Boolean(result?.failed))) && result && (
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   {isWatch ? `${result.synced} comptes actualisés · ${result.skipped} déjà à jour · ${result.failed} en échec` :
                     isJellyfin ? `${result.titles} titres, ${result.episodes} épisodes, ${result.scopes} périmètre(s), ${result.completed} demande(s) terminée(s).` :

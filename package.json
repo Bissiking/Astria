@@ -1,6 +1,6 @@
 {
   "name": "astria",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -8,8 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/requests.test.ts tests/sections.test.ts tests/radarr.test.ts tests/jellyfin.test.ts",
+    "test": "node --import tsx --test tests/requests.test.ts tests/sections.test.ts tests/radarr.test.ts tests/jellyfin.test.ts tests/playback.test.ts",
     "test:e2e": "playwright test",
+    "playback:check": "tsx scripts/playback.ts",
+    "playback:schedule": "tsx scripts/playback.ts --schedule",
     "queue:work": "tsx scripts/queue-worker.ts",
     "queue:once": "tsx scripts/queue-worker.ts --once",
     "postinstall": "prisma generate --config prisma7.config.ts",

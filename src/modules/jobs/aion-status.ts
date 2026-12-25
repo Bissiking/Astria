@@ -8,6 +8,7 @@ const aionJobState = z.object({
   status: z.string(),
   last_status: z.string().nullable(),
   schedule_source: z.string(),
+  cron_expression: z.string().nullish(),
   schedule_type: z.string().nullable(),
   next_run_at: z.string()
     .transform((value) => new Date(/(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? value : `${value}Z`))

@@ -80,6 +80,10 @@ Dans l’administration Sonarr/Radarr/Lidarr, choisir le profil qualité et le d
 
 Astria confirme la disponibilité et clôture le périmètre observé quand Aion déclenche l’index Jellyfin. L’administration peut forcer la disponibilité sur la fiche et retirer ce forçage. Sonarr, Radarr et Lidarr gèrent la recherche, le téléchargement et l’import. Les notifications Gotify de création et de décision utilisent le canal configuré côté serveur.
 
+## Astria Wrapped
+
+La [collecte des séances Playback Reporting 19](DOCS/WRAPPED.md) est indépendante de la synchronisation du profil. Elle requiert la migration 0.4.4 et la programmation du job `jellyfin-playback-sync` dans Aion. Vérifier la connexion avec `npm run playback:check`. Le moteur annuel reste interne au serveur.
+
 ## Mon compte et lectures
 
 Le profil regroupe le réglage du thème Noël, le quota effectif, la répartition des demandes par état et la file automatique des favoris. Le suivi affiche dix demandes par page, tous types confondus. Le job [jellyfin-watch](DOCS/AION.md#lectures-jellyfin) actualise les lectures des comptes actifs reliés une fois planifié dans Aion.
@@ -98,7 +102,7 @@ npm run build
 npm audit
 ```
 
-Les tests métier utilisent un schéma PostgreSQL temporaire et des intégrations simulées. Le compte PostgreSQL de test doit pouvoir créer un schéma. Ils couvrent les permissions, révocation, saisons, priorité basse VIP, quota concurrent, quota partagé jeux/séries, jeux persistés, délai et traitement des favoris, Radarr existant non surveillé, protection des mutations JSON, la bascule des sections coupées et le suivi Radarr jusqu’à l’index Jellyfin.
+Avec Node 22.13 ou supérieur, les tests de collecte exécutent les requêtes du plugin sur SQLite en mémoire. Les tests métier utilisent un schéma PostgreSQL temporaire et des intégrations simulées. Le compte PostgreSQL de test doit pouvoir créer un schéma. Ils couvrent les permissions, révocation, saisons, priorité basse VIP, quota concurrent, quota partagé jeux/séries, jeux persistés, délai et traitement des favoris, Radarr existant non surveillé, protection des mutations JSON, la bascule des sections coupées et le suivi Radarr jusqu’à l’index Jellyfin.
 
 Pour les tests navigateur, démarrez Astria avec `APP_URL=http://localhost:3100` sur le port 3100 et une base réservée aux tests, puis lancez `npm run test:e2e` avec Chrome installé. Les captures en 390, 1 284 et 1 440 px sont dans `test-results/screenshots/`.
 

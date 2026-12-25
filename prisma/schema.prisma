@@ -46,6 +46,8 @@ model User {
   auditLogs           AuditLog[]
   gameRequests        GameRequest[]
   watchedItems        WatchedItem[]
+  playbackSessions    PlaybackSession[]
+  playbackCursor      PlaybackCursor?
   favorites           Favorite[]
   queueLastPromotedAt  DateTime?
 
@@ -644,4 +646,38 @@ model RadarrMovieObservation {
   status RadarrMovieStatus
   fileId Int?
   importedAt DateTime?
+}
+
+/// Horodatage brut à la précision du plugin. Les heures locales ambiguës restent sans instant UTC.
+model PlaybackSession {
+  userId         String
+  jellyfinUserId String
+  jellyfinItemId String
+  sourceDate     String
+  startedAt      DateTime? @db.Timestamptz(3)
+  sourceZone     String
+  durationSeconds Int
+  kind           String
+  title          String
+  tmdbId         Int?
+  seriesId       String?
+  seriesName     String?
+  seriesTmdbId   Int?
+  seasonNumber   Int?
+  episodeNumber  Int?
+  genres         String[]
+  collectedAt    DateTime @default(now())
+  user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, jellyfinUserId, jellyfinItemId, sourceDate])
+  @@index([userId, startedAt])
+}
+
+model PlaybackCursor {
+  userId         String @id
+  jellyfinUserId String
+  lastRow        BigInt
+  syncedAt       DateTime @db.Timestamptz(3)
+  reconciledAt   DateTime @db.Timestamptz(3)
+  user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
