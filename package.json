@@ -55,7 +55,7 @@
     "dotenv": "^18.0.5",
     "eslint": "^9",
     "eslint-config-next": "^16.4.6",
-    "prisma": "^7.10.0",
+    "prisma": "^8.0.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"
