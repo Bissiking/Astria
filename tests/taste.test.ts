@@ -43,6 +43,7 @@ before(async () => {
     adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL, options: "-c search_path=" + schema }, { schema }),
   });
   process.env.TMDB_API_KEY = "fixture";
+  process.env.AION_NODE_TOKEN = "test-aion-recommendations-1234567890";
   db = (await import("../src/lib/db")).db;
   preferences = await import("../src/modules/taste/preferences");
 });
@@ -119,6 +120,12 @@ test("affinités déterministes, rejet, diversité, masquage et lecture sans app
   const match = {...title(10,4),crew:[director]};
   const positive = {...seed,favorite:true,title:{...seed.title,crew:[director]}};
   assert.match(rank([positive],[match],new Set())[0].reason,/Ada/);
+  const both = {...title(11,1),crew:[director]};
+  const alternative = title(12,1);
+  const diverse = rank([positive],[both,{...both,tmdbId:13},alternative],new Set());
+  assert.equal(diverse[0].score,75);
+  assert.equal(diverse[1].item.tmdbId,12);
+  assert.ok(rank([positive,{...positive,title:title(7,1)}],[both],new Set())[0].score! > 75);
 });
 
 test("fin de Noël à minuit à Paris, redémarrage et idempotence",async()=>{
@@ -149,6 +156,17 @@ test("historique lié, cache privé, masquage réversible et année de découver
     return Response.json(path.includes("trending") ? {page:1,total_pages:1,total_results:3,results:[11,12,13].map(row)} : row(Number(path.split("/").pop())));
   };
   await preferences.setRating("a",item,5);
+  const { executeAionJob } = await import("../src/modules/jobs/aion");
+  const { aionJobs, aionJobDescription } = await import("../src/modules/jobs/aion-contract");
+  const job = aionJobs.find(j => j.slug === "taste-profile-sync")!;
+  assert.equal(aionJobDescription(job).cron_expression,"10,25,40,55 * * * *");
+  const run = () => executeAionJob("AION_TASTE");
+  await db.user.update({where:{id:"c"},data:{isActive:false}});
+  assert.equal((await recommendations("a")).movie.length,0);
+  assert.equal(calls,0);
+  const runs = await Promise.all([run(),run()]);
+  assert.deepEqual(runs.map(r=>r.status).sort(),["busy","success"]);
+  assert.equal(await db.tasteCache.count({where:{userId:"c"}}),0);
   const a = await recommendations("a");
   assert.ok(a.personalized);
   assert.deepEqual(a.movie.map(r=>r.item.tmdbId),[12,13]);
@@ -162,6 +180,31 @@ test("historique lié, cache privé, masquage réversible et année de découver
   assert.equal((await recommendations("b")).movie.length,3);
   await preferences.dismiss("a",hidden,null);
   assert.equal((await recommendations("a")).movie.length,2);
+  assert.equal(calls,count);
+  await db.user.update({where:{id:"a"},data:{watchSyncedAt:new Date()}});
+  assert.equal((await run()).status,"success");
+  const after = calls;
+  await db.user.update({where:{id:"a"},data:{watchSyncedAt:new Date()}});
+  const unchanged = await run();
+  assert.equal(unchanged.status,"success");
+  assert.ok("skipped" in unchanged.result && unchanged.result.skipped === 2);
+  assert.equal(calls,after+2);
+  await db.user.create({data:{id:"new",subject:"new"}});
+  const cold = await recommendations("new");
+  assert.equal(cold.movie.length,3);
+  assert.ok(cold.movie.every(s=>s.score===null));
+  assert.equal(cold.personalized,false);
+  const staleDate = new Date(Date.now()-86400000);
+  await db.tasteCache.update({where:{userId:"a"},data:{updatedAt:staleDate}});
+  const before = await recommendations("a");
+  assert.equal(before.refreshing,true);
+  global.fetch = async () => Response.json({}, {status:401});
+  assert.equal((await run()).status,"failed");
+  assert.deepEqual(await recommendations("a"),before);
+  await preferences.setRating("a",item,4);
+  const pending = await recommendations("a");
+  assert.ok(pending.movie.length && pending.movie.every(s=>s.score===null && !s.reason.includes("5/5")));
+  await preferences.setRating("a",item,5);
   await db.ratingChange.updateMany({data:{createdAt:new Date("2026-12-31T23:40:00Z")}});
   const annual = await tasteYear("a",2027);
   assert.equal(annual.movies[0].stars,5);

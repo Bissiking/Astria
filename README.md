@@ -39,9 +39,9 @@ Une demande porte sur **un album entier**, consomme une place du quota partagé 
 ## Taste Engine et jobs Aion
 
 Les fiches distinguent TMDB sur 10, votre note sur 5 et la moyenne des votes publics Astria sur 5.
-« Pour vous » propose des films et séries en fonction de vos goûts. [Migration 0.5.0, fonctionnement et recette](DOCS/TASTE.md).
+« Pour vous » lit les suggestions préparées par Aion. [Programmer le job taste-profile-sync et initialiser les sélections](DOCS/TASTE.md).
 
-Aion planifie et déclenche les jobs Jellyfin, Radarr et nettoyage via le nœud Astria. Suivre la [configuration du nœud et les critères de nettoyage](DOCS/AION.md).
+Aion planifie et déclenche les jobs Jellyfin, Radarr, recommandations et nettoyage via le nœud Astria. Suivre la [configuration du nœud et les critères de nettoyage](DOCS/AION.md).
 
 ## Intégrations
 

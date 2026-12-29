@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { integrationConfigured } from "@/lib/env";
 import type { Prisma } from "@/generated/prisma/client";
 import { jellyfinConfigured } from "@/modules/jellyfin/client";
+import { syncTaste } from "@/modules/taste/sync";
 import { syncPlayback } from "@/modules/wrapped/sync";
 import { syncLinkedAccounts } from "@/modules/jellyfin/watch";
 import { syncJellyfinLibrary } from "@/modules/jellyfin/sync";
@@ -17,6 +18,7 @@ const locks = {
   AION_RADARR: 3,
   AION_WATCH: 4,
   AION_PLAYBACK: 5,
+  AION_TASTE: 6,
 } as const;
 
 export type AionJob = keyof typeof locks;
@@ -27,6 +29,7 @@ async function jobLock(tx: Prisma.TransactionClient, kind: AionJob) {
 
 export function aionJobEnabled(kind: AionJob) {
   if (kind === "AION_JELLYFIN" || kind === "AION_WATCH" || kind === "AION_PLAYBACK") return jellyfinConfigured();
+  if (kind === "AION_TASTE") return integrationConfigured("tmdb");
   if (kind === "AION_RADARR") return integrationConfigured("radarr");
   return true;
 }
@@ -64,6 +67,7 @@ export async function executeAionJob(kind: AionJob, dryRun = false) {
   try {
     const result = kind === "AION_JELLYFIN"
       ? await syncJellyfinLibrary({ taskId: task.id })
+      : kind === "AION_TASTE" ? await syncTaste(task.id)
       : kind === "AION_PLAYBACK" ? await syncPlayback(task.id)
       : kind === "AION_WATCH" ? await syncLinkedAccounts(task.id)
       : kind === "AION_RADARR" ? await syncRadarrMovies(task.id)

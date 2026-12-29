@@ -1,19 +1,20 @@
 # Jobs Aion
 
-Aion crée les planifications, déclenche les jobs et conserve leurs exécutions. Astria exécute les traitements et publie les résultats. Depuis la 0.5.0, les recommandations sont calculées à la demande. Retirer toute programmation externe des anciennes promotions de favoris.
+Aion crée les planifications, déclenche les jobs et conserve leurs exécutions. Astria exécute les traitements et publie les résultats. Depuis la 0.5.2, Aion déclenche le calcul des recommandations. Retirer toute programmation externe des anciennes promotions de favoris.
 
 ## Raccordement du nœud Astria
 
 1. Appliquer `npm run db:deploy`. La migration annule les anciens lancements locaux en attente. L’historique et les index restent consultables.
 2. Générer `AION_NODE_TOKEN` (32 caractères aléatoires minimum) côté Astria. Dans Aion, créer le nœud `astria` avec l’URL d’Astria accessible depuis Aion, le même secret dans le champ **Clé API du nœud**, et le chemin de santé `/health`.
 3. Synchroniser les jobs du nœud dans Aion. Aion lit `GET /api/aion/manifest` et `GET /api/aion/jobs`, puis appelle `POST /api/aion/jobs/{slug}/start` avec `Authorization: Bearer <AION_NODE_TOKEN>`. Chaque appel retourne le résultat final, l’identifiant d’exécution, le code de sortie et les logs. Aion exécute les lancements manuels en arrière-plan de sa propre interface.
-4. Programmer et lancer les jobs depuis Aion. Les fréquences ci-dessous servent de réglages de départ. Le timeout d’Aion et celui du reverse proxy doivent laisser le traitement se terminer. Prévoir jusqu’à 600 s pour Jellyfin, 300 s pour Radarr et 60 s pour le nettoyage.
+4. Programmer et lancer les jobs depuis Aion. Les fréquences ci-dessous servent de réglages de départ. Le timeout d’Aion et celui du reverse proxy doivent laisser le traitement se terminer. Prévoir jusqu’à 600 s pour Jellyfin et les recommandations, 300 s pour Radarr et 60 s pour le nettoyage.
 
 | Job | Planification dans Aion |
 | --- | --- |
 | `jellyfin-index` | Toutes les heures à la minute 0. Si l’instance Aion est en UTC, ce cron tombe aussi à 7 h heure de Paris les jours de scan, été comme hiver. |
 | `jellyfin-watch` | Toutes les heures à la minute 20, après l’index. |
 | [`jellyfin-playback-sync`](WRAPPED.md) | Toutes les heures à la minute 30, cron `30 * * * *`. Synchroniser le nœud puis programmer le job dans Aion. |
+| [`taste-profile-sync`](TASTE.md) | Toutes les 15 minutes, cron `10,25,40,55 * * * *`. Synchroniser le nœud, programmer puis lancer une première fois. |
 | `radarr-movies` | Toutes les cinq minutes si Radarr est configuré. |
 | `cleanup` | Une fois par jour. |
 | `cleanup-preview` | Lancement manuel uniquement. |
@@ -24,7 +25,7 @@ Aion crée les planifications, déclenche les jobs et conserve leurs exécutions
 
 Dans les réglages du nœud, renseigner l’origine d’Astria (par exemple `https://astria.mhemery.fr`) dans **URL de l’API du module** et `/health` dans **Endpoint de santé**. La carte Aion affiche les deux champs ensemble.
 
-`GET /health` vérifie la santé d’Astria sans authentification. Pour découvrir les jobs, Aion doit aussi recevoir `200` sur `GET /api/aion/manifest` et `GET /api/aion/jobs` avec le jeton du nœud. En cas de `401`, vérifier que `AION_NODE_TOKEN` est chargé dans le processus Astria de l’instance visée et que sa valeur correspond au champ **Clé API du module**. Redémarrer Astria après modification de son environnement, puis cliquer sur **Sync jobs** dans Aion. Une synchronisation réussie découvre six jobs, dont la simulation. Les deux intégrations Jellyfin et Radarr déterminent si leurs jobs sont actifs.
+`GET /health` vérifie la santé d’Astria sans authentification. Pour découvrir les jobs, Aion doit aussi recevoir `200` sur `GET /api/aion/manifest` et `GET /api/aion/jobs` avec le jeton du nœud. En cas de `401`, vérifier que `AION_NODE_TOKEN` est chargé dans le processus Astria de l’instance visée et que sa valeur correspond au champ **Clé API du module**. Redémarrer Astria après modification de son environnement, puis cliquer sur **Sync jobs** dans Aion. Une synchronisation réussie découvre sept jobs, dont la simulation. Les configurations Jellyfin, Radarr et TMDB déterminent si leurs jobs sont actifs.
 
 ## Index Jellyfin
 

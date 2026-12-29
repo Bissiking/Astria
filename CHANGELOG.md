@@ -1,3 +1,9 @@
+## 0.5.2 — Pour vous
+
+- La page lit les sélections préparées en arrière-plan et conserve le dernier résultat en cas de panne TMDB.
+- Les titres masqués disparaissent immédiatement. Le classement diversifie les équipes et compte chaque titre source une seule fois pour mesurer la quantité d’avis.
+- [Synchroniser et programmer le job Aion taste-profile-sync](DOCS/TASTE.md), puis lancer un premier calcul. Aucune nouvelle migration depuis la 0.5.1.
+
 ## 0.5.1 — Annonces Discord
 
 - Administration → Notifications accueille les annonces Jellyfin avec aperçu interactif, test du salon et webhook chiffré en base.

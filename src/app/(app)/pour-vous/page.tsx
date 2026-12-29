@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireSession } from "@/modules/auth/session";
 import { can } from "@/modules/permissions";
 import { scopeForSubject } from "@/modules/media";
@@ -29,9 +30,14 @@ export default async function DiscoverPage() {
   const states = await mediaStates(items, scope);
   return <div className="page-shell pb-16">
     <h1 className="portal-title">Pour vous</h1>
-    <p className="mt-3 max-w-2xl text-sm text-muted-foreground">{selection.personalized ?
+    <p className="mt-3 max-w-2xl text-sm text-muted-foreground">{selection.refreshing && !selection.personalized ?
+      "Notez un film ou une série pour affiner vos prochaines suggestions." : selection.personalized ?
       "L’affinité sur 100 mesure les points communs avec vos goûts. Vos notes privées comptent aussi." :
       "Découvrez les tendances de la semaine. Notez un titre ou ajoutez un cœur pour personnaliser cette sélection."}</p>
+    {selection.updatedAt && <p className="mt-2 text-xs text-muted-foreground">
+      Sélection du {selection.updatedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "medium", timeStyle: "short" })}
+      {selection.refreshing && " · Actualisation au prochain passage"}
+    </p>}
     {!!selection.dismissals.length && <details className="mt-4 max-w-xl text-sm">
       <summary className="cursor-pointer text-accent-foreground">Titres masqués ({selection.dismissals.length})</summary>
       {selection.dismissals.map(d => <div key={d.mediaType + d.tmdbId} className="flex items-center justify-between gap-4 border-b border-border">
@@ -39,7 +45,11 @@ export default async function DiscoverPage() {
         <Interest mediaType={d.mediaType} tmdbId={d.tmdbId} restore />
       </div>)}
     </details>}
-    {!items.length && <p className="mt-8">Aucune suggestion disponible pour le moment.</p>}
+    {!items.length && <div className="mt-8 space-y-3">
+      <p>{selection.updatedAt ? "Vous avez parcouru cette sélection." : "Votre première sélection sera préparée lors du prochain passage du moteur de recommandations."}</p>
+      <p className="flex gap-5"><Link className="portal-link" href="/films">Explorer les films</Link>
+        <Link className="portal-link" href="/series">Explorer les séries</Link></p>
+    </div>}
     {(["movie", "tv"] as const).map(type => selection[type].length > 0 && <section key={type} className="mt-8">
       <h2 className="portal-section-title">{type === "movie" ? "Films" : "Séries"}</h2>
       <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">

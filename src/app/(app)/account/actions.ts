@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireIdentity, requireSession } from "@/modules/auth/session";
 import { christmasOpen } from "@/lib/christmas";
+import { suggestionTitle } from "@/modules/taste/recommendations";
 import { key, loadMedia, type Ref } from "@/modules/taste/media";
 import { addFavorite, removeFavorite, setRating, dismiss } from "@/modules/taste/preferences";
 import { rommPlatforms } from "@/modules/romm/client";
@@ -61,7 +62,9 @@ export async function changeSuggestion(_previous: ActionState, form: FormData): 
   try {
     const item = media.parse(Object.fromEntries(form));
     const hide = z.enum(["hide", "restore"]).parse(form.get("operation")) === "hide";
-    await dismiss(user.id, item, hide ? await titleOf(item) : null);
+    const title = hide ? await suggestionTitle(user.id, item) : null;
+    if (hide && !title) throw badRequest("Cette suggestion a changé. Actualisez la page.");
+    await dismiss(user.id, item, title ?? null);
     revalidatePath("/pour-vous");
     return { message: hide ? "Titre masqué." : "Suggestion rétablie." };
   } catch (error) { return actionError(error); }

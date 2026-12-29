@@ -5,7 +5,7 @@ type Axis = keyof typeof weights;
 export type Signal = { title: MediaDetails; stars?: number; favorite: boolean; watched: boolean };
 export type Suggestion = { item: MediaSummary; score: number | null; reason: string };
 type Candidate = MediaSummary & Partial<MediaDetails>;
-type Evidence = { sum: number; count: number; reason: string };
+type Evidence = { sum: number; sources: Set<string>; reason: string };
 const id = (item: MediaSummary) => item.mediaType + ":" + item.tmdbId;
 
 export function creators(item: Candidate) {
@@ -23,15 +23,18 @@ function features(item: Candidate) {
 
 function profile(signals: Signal[]) {
   const index = new Map<string, Evidence>();
+  let source = "";
   function add(axis: Axis, field: string, value: number, reason: string) {
     const k = axis + "/" + field;
-    const entry = index.get(k) ?? { sum: 0, count: 0, reason };
+    const entry = index.get(k) ?? { sum: 0, sources: new Set<string>(), reason };
+    if (entry.sources.has(source)) return;
+    entry.sources.add(source);
     entry.sum += value;
-    entry.count++;
     if (value > 0) entry.reason = reason;
     index.set(k, entry);
   }
   for (const {title, stars, favorite, watched} of signals) {
+    source = id(title);
     const value = stars ? (stars - 3) / 2 : favorite ? 1 : 0;
     if (!value) continue;
     const fields = features(title);
@@ -57,14 +60,16 @@ export function rank(signals: Signal[], candidates: Candidate[], excluded: Set<s
   const ranked = pool.map(item => {
     const fields = features(item);
     const all = [id(item), ...Object.values(fields).flat()];
-    let sum = 0, total = 0, evidence = 0;
+    // Un film aimé reste un seul avis, même avec plusieurs acteurs et genres communs.
+    const sources = new Set<string>();
+    let sum = 0, total = 0;
     let reason = "À découvrir cette semaine", best = 0;
     for (const axis of Object.keys(weights) as Axis[]) {
       const keys = axis in fields ? fields[axis as keyof typeof fields] : all;
       const matches = keys.flatMap(field => index.get(axis + "/" + field) ?? []);
       if (!matches.length) continue;
-      const strength = matches.reduce((acc, m) => acc + m.sum / m.count, 0) / matches.length;
-      evidence = Math.max(evidence, matches.reduce((n, m) => n + m.count, 0));
+      const strength = matches.reduce((acc, m) => acc + m.sum / m.sources.size, 0) / matches.length;
+      for (const match of matches) for (const source of match.sources) sources.add(source);
       total += weights[axis];
       sum += weights[axis] * strength;
       const positive = matches.find(m => m.sum > 0);
@@ -76,6 +81,7 @@ export function rank(signals: Signal[], candidates: Candidate[], excluded: Set<s
       }
     }
     // Une correspondance isolée reste proche du neutre, même avec une seule note de 5.
+    const evidence = sources.size;
     const score = total ? Math.round(50 + 50 * (sum / total) * evidence / (evidence + 1)) : null;
     return { item, score, reason, priority: (score ?? 50) + Math.min(total, 100) / 20 };
   });
@@ -87,6 +93,8 @@ export function rank(signals: Signal[], candidates: Candidate[], excluded: Set<s
     result.push({ item: next.item, reason: next.reason, score: next.score });
     for (const entry of ranked) {
       if (entry.item.genreIds[0] && entry.item.genreIds[0] === next.item.genreIds[0]) entry.priority -= 12;
+      if (creators(next.item).some(p => creators(entry.item).some(other => other.id === p.id))) entry.priority -= 10;
+      if (next.item.cast?.slice(0,3).some(p => entry.item.cast?.slice(0,3).some(other => other.id === p.id))) entry.priority -= 6;
       if (entry.item.collection && entry.item.collection.id === next.item.collection?.id) entry.priority -= 30;
     }
   }
